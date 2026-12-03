@@ -15,7 +15,7 @@ from patchharbor.configuration_context import configuration_paths_for_id
 from patchharbor.errors import (
     PatchHarborError,
     configuration_error,
-    result_bundle_error,
+    reference_bundle_error,
 )
 from patchharbor.exchange_paths import (
     ExchangePathPolicyError,
@@ -60,7 +60,7 @@ def _require_outside_registered_repositories(
             candidate_must_exist=directory_must_exist,
             root_must_exist=False,
         ):
-            raise result_bundle_error(
+            raise reference_bundle_error(
                 "reference bundle directory overlaps a registered repository"
             )
 
@@ -83,7 +83,7 @@ def _require_exchange_allowed(
 
 def _require_directory(path: Path) -> None:
     if path_kind(path) is not PathKind.DIRECTORY:
-        raise result_bundle_error("reference bundle path is not a directory")
+        raise reference_bundle_error("reference bundle path is not a directory")
 
 
 def _resolve_reference_output_directory(
@@ -156,7 +156,7 @@ def prepare_reference_bundle_target(
     except PatchHarborError:
         raise
     except (OSError, RuntimeError, ValueError) as exc:
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "cannot create the reference bundle directory"
         ) from exc
 
@@ -172,7 +172,7 @@ def revalidate_reference_bundle_target(
             raise configuration_error("reference bundle target has no valid repository configuration binding")
         current = physically_canonicalize(target.directory, must_exist=True)
         if current != target.directory:
-            raise result_bundle_error(
+            raise reference_bundle_error(
                 "reference bundle directory changed after validation"
             )
         _require_directory(current)
@@ -213,10 +213,10 @@ def revalidate_reference_bundle_target(
             )
 
         if target.final_path.parent != current:
-            raise result_bundle_error("reference bundle destination changed")
+            raise reference_bundle_error("reference bundle destination changed")
     except PatchHarborError:
         raise
     except (OSError, RuntimeError, ValueError) as exc:
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "cannot revalidate the reference bundle directory"
         ) from exc

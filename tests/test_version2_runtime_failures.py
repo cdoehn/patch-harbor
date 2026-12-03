@@ -59,13 +59,13 @@ def test_installed_failure_keeps_primary_outcome_and_actual_state(version2_runti
     (contents / entrypoint).write_text(native_python_script(code), encoding='utf-8')
     probe = FRESH_RESULT[:FRESH_RESULT.index('print(json.dumps')]+r'''
 from patchharbor import result_bundle, result_bundle_publication as publication
-from patchharbor.errors import result_bundle_error
+from patchharbor.errors import reference_bundle_error
 from patchharbor.reference_reader import read_reference
 contents, entrypoint, fault = Path(sys.argv[3]), sys.argv[4], sys.argv[5]
 task = api.pack_task(contents, reference_bundle=result.path, entrypoint=entrypoint,
                      output_directory=exchange)
 if fault == 'publication':
-    def denied(*args, **kwargs): raise result_bundle_error('injected publication denial')
+    def denied(*args, **kwargs): raise reference_bundle_error('injected publication denial')
     publication._verify_reference_bundle = denied
 if fault == 'runtime_budget':
     result_bundle.runtime_fits = lambda *args, **kwargs: False
@@ -76,7 +76,7 @@ assert report.primary_result.timed_out is (fault == 'timeout')
 if fault != 'timeout':
     assert report.primary_result.entrypoint_exit_code == (23 if fault == 'entrypoint' else 0)
 if fault == 'publication':
-    assert report.result_bundle.status is api.ResultBundleStatus.FAILED
+    assert report.result_bundle.status is api.BundlePublicationStatus.FAILED
     rescue = report.result_bundle.emergency_diagnostics_path
     saved = json.loads((rescue / 'run.json').read_bytes())
     assert saved['primary_result']['entrypoint_exit_code'] == 0

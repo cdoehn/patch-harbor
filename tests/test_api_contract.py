@@ -28,13 +28,13 @@ OPERATIONS = {
     "run_scripts": ("source",),
 }
 PUBLIC_TYPES = {
-    "ActivityEvent", "BundleResult", "CandidateSelector", "ConfigurationResult",
+    "ActivityEvent", "StateBundleResult", "CandidateSelector", "ConfigurationResult",
     "DirectoryCandidate", "ErrorKind", "FailureReason", "GitObjectFormat",
     "GitObjectId", "OutputStreams", "PackageFile", "PathInput", "PatchHarborError",
     "PrimaryResult", "PrimaryResultKind", "ProgressEvent", "ProgressObserver",
     "RegistryListResult", "RegistryRepository", "RegistryStatus", "RepositoryContext",
     "RepositoryId", "RepositoryPath", "RepositoryResolved", "RequestStarted",
-    "ResultBundleResult", "ResultBundleStatus", "ReferenceBundleKind", "RunOperation", "RunReport", "RunTiming",
+    "BundlePublicationResult", "BundlePublicationStatus", "ReferenceBundleKind", "RunOperation", "RunReport", "RunTiming",
     "RunToolError", "ScriptPrepared", "ScriptResult", "UnregisterResult",
 }
 

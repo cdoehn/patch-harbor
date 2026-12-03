@@ -9,7 +9,7 @@ from patchharbor.errors import (
     format_tool_warning,
     task_bundle_error,
     registry_error,
-    result_bundle_error,
+    reference_bundle_error,
     state_mismatch_error,
     repository_busy_error,
     repository_resolution_error,
@@ -42,7 +42,7 @@ def test_error_factories_keep_public_codes_and_categories() -> None:
     configuration_failure = configuration_error("configuration failed")
     registry_failure = registry_error("registry failed")
     resolution_failure = repository_resolution_error("resolution failed")
-    result_bundle_failure = result_bundle_error("bundle failed")
+    bundle_publication_failure = reference_bundle_error("bundle failed")
     mismatch_failure = state_mismatch_error("state mismatch")
     busy_failure = repository_busy_error()
     package_failure = task_bundle_error("package failed")
@@ -63,10 +63,10 @@ def test_error_factories_keep_public_codes_and_categories() -> None:
         is ErrorKind.REPOSITORY_RESOLUTION_ERROR
     )
     assert (
-        exit_code_for_error(result_bundle_failure) is ExitCode.RESULT_BUNDLE_ERROR
+        exit_code_for_error(bundle_publication_failure) is ExitCode.RESULT_BUNDLE_ERROR
     )
     assert (
-        result_bundle_failure.error_kind is ErrorKind.RESULT_BUNDLE_ERROR
+        bundle_publication_failure.error_kind is ErrorKind.RESULT_BUNDLE_ERROR
     )
     assert exit_code_for_error(mismatch_failure) is ExitCode.STATE_MISMATCH
     assert mismatch_failure.error_kind is ErrorKind.STATE_MISMATCH

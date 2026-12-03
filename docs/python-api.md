@@ -44,7 +44,7 @@ print(report.success, report.result_bundle.status)
 | `inspect_task(patch)` | `inspect TASK_ZIP` | `TaskInspection` |
 | `validate_task(patch, repository=None, reference_bundle=None)` | `validate TASK_ZIP` | `TaskValidationResult` |
 | `pack_task(content_directory, reference_bundle=..., entrypoint=..., output=None, output_directory=None, modes=None)` | `pack CONTENT_DIRECTORY` | `TaskPackResult` |
-| `bundle(repository=".", output_directory=None, capture_mode="git", export_plan=None)` | `bundle` | `BundleResult` |
+| `bundle(repository=".", output_directory=None, capture_mode="git", export_plan=None)` | `bundle` | `StateBundleResult` |
 | `execute(patch=None, repository=None, dry_run=False, ...)` | manual `execute` | `RunReport` |
 | `dry_run(patch=None, repository=None, ...)` | `execute --dry-run` | `RunReport` |
 | `execute_next(dry_run=False, ...)` | automatic global Execute | `RunReport` |
@@ -456,9 +456,9 @@ lifecycle; a Python caller uses explicit `OutputStreams` instead.
 Import all documented types from `patchharbor.api`, including `RepositoryId`,
 `RepositoryPath`, `GitObjectId`, `GitObjectFormat`, `RepositoryContext`,
 `RegistryListResult`, `RegistryRepository`, `RegistryStatus`, `ConfigurationResult`,
-`UnregisterResult`, `BundleResult`, `ScriptResult`, `OutputStreams`, `RunReport`,
+`UnregisterResult`, `StateBundleResult`, `ScriptResult`, `OutputStreams`, `RunReport`,
 `RunTiming`, `RunOperation`, `PrimaryResult`, `PrimaryResultKind`, `RunToolError`,
-`ResultBundleResult`, `ResultBundleStatus`, `DirectoryCandidate`, `PackageFile`,
+`BundlePublicationResult`, `BundlePublicationStatus`, `DirectoryCandidate`, `PackageFile`,
 and the events/callback aliases. Construct configuration/repository/run results
 only by calling operations; read their documented facts. Implementation imports
 and undocumented construction/serializer helpers are not an additional public
@@ -724,7 +724,7 @@ Signatures (all accept `observer=None`):
 
 - `context(repository=".", *, capture_mode="git") -> RepositoryContext`
 - `prepare_reference_export(repository, *, output_directory=None, expected_context=None) -> SafeExportPlan`
-- `bundle(repository=".", *, output_directory=None, capture_mode="git", export_plan=None) -> BundleResult`
+- `bundle(repository=".", *, output_directory=None, capture_mode="git", export_plan=None) -> StateBundleResult`
 
 `capture_mode` accepts exactly `"git"` or `"safe"`; wrong types raise `TypeError`,
 unknown values raise `ValueError` before operating effects. Safe bundle requires
@@ -792,7 +792,7 @@ not be treated as a finished State Bundle. No automatic cleanup claims are made 
 
 If publication succeeds but cleanup fails, `SafeExportError.published_path`
 identifies the complete published State Bundle while the call still fails. Inspect that
-partial outcome before retrying. Success returns the existing `BundleResult`
+partial outcome before retrying. Success returns the existing `StateBundleResult`
 (`context`, `path`, `report`, `run_id`, `publication_durability`). Hash the actual
 State Bundle bytes externally and call `read_reference_snapshot(path, expected_sha256=...)`;
 compare all four binding fields with the approved context. The reader verifies

@@ -76,7 +76,7 @@ def test_execute_preserves_complete_raw_log_report_and_full_events(workspace, ca
         patch, output=api.OutputStreams(text=text, raw=raw), observer=events.append,
     )
     assert report.success and report.primary_result.entrypoint_exit_code == 0
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
     assert report.context is not None and report.context.repo_id == context.repo_id
     assert any(isinstance(event, api.RequestStarted) for event in events)
     resolved = [event for event in events if isinstance(event, api.RepositoryResolved)]
@@ -103,7 +103,7 @@ def test_explicit_raw_sink_failure_cannot_truncate_mandatory_result_log(workspac
     report = api.execute(patch, output=api.OutputStreams(raw=BrokenSink()))
     assert not report.success
     assert report.primary_result.failure_reason is api.FailureReason.EXECUTION_ERROR
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
     with zipfile.ZipFile(report.result_bundle.path) as archive:
         log = archive.read("logs/execution.log")
         assert b"api-child" in log and b"api-stderr" in log
@@ -119,7 +119,7 @@ def test_child_exit_codes_are_not_reclassified_as_tool_errors(workspace, code) -
     assert report.primary_result.entrypoint_exit_code == code
     assert report.primary_result.kind is api.PrimaryResultKind.ENTRYPOINT_EXIT
     assert report.primary_tool_error is None
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
 
 
 def test_repository_argument_scopes_manual_discovery_without_chdir(workspace, tmp_path, monkeypatch) -> None:
@@ -155,7 +155,7 @@ def test_state_mismatch_remains_reported_without_mutating_repository(workspace) 
     assert report.primary_result.kind is api.PrimaryResultKind.STATE_MISMATCH
     assert git(repo, "status", "--porcelain").stdout == before
     assert (repo / "tracked.txt").read_bytes() == b"keep my changes\n"
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
 
 
 def test_manual_failed_retry_and_automatic_no_retry_use_core_replay(workspace) -> None:

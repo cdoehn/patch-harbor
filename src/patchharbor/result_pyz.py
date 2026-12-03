@@ -28,7 +28,7 @@ class RuntimePyzFile(RuntimeFile):
 
 
 @dataclass(frozen=True, slots=True)
-class ResultPyzRuntime:
+class ReferencePyzRuntime:
     status: str
     reason: str | None
     metadata: RuntimeFile
@@ -65,7 +65,7 @@ def _capabilities(value: object) -> tuple[tuple[str, ...], tuple[int, ...], tupl
     return tuple(value['operations']), tuple(value['task_formats']), tuple(value['result_formats']), tuple(value['state_formats'])
 
 
-def read_result_pyz(value: object, files: dict[str, bytes], *, resource_policy: ResourcePolicy) -> ResultPyzRuntime:
+def read_reference_pyz(value: object, files: dict[str, bytes], *, resource_policy: ResourcePolicy) -> ReferencePyzRuntime:
     """Check exact namespaces, metadata, descriptors and shared outer/inner budget."""
     _require(type(value) is dict and set(value) == {'status','reason','metadata','artifact'},
              'invalid Result-5 runtime schema')
@@ -89,7 +89,7 @@ def read_result_pyz(value: object, files: dict[str, bytes], *, resource_policy: 
         _require(actual == {METADATA_PATH} and all(doc[key] is None for key in (
             'artifact','profile','content_id','content_id_algorithm','runtime_dependencies','provenance','capabilities')),
             'unavailable PYZ contains artifact claims')
-        return ResultPyzRuntime('unavailable',doc['reason'],metadata,None,version,requires,None,None,None,(),(),(),())
+        return ReferencePyzRuntime('unavailable',doc['reason'],metadata,None,version,requires,None,None,None,(),(),(),())
     _require(doc['status'] == 'embedded' and doc['reason'] is None
              and version is not None and requires is not None, 'invalid embedded PYZ status')
     descriptor = _artifact(value['artifact'], version=version, files=files)
@@ -111,5 +111,5 @@ def read_result_pyz(value: object, files: dict[str, bytes], *, resource_policy: 
     _require((version,requires,doc['content_id'],provenance['source_commit']) ==
              (recipe.version,recipe.requires_python,recipe.content_id,recipe.source_commit),
              'runtime metadata differs from PYZ recipe')
-    return ResultPyzRuntime('embedded',None,metadata,descriptor,version,requires,pyz.PROFILE,
+    return ReferencePyzRuntime('embedded',None,metadata,descriptor,version,requires,pyz.PROFILE,
                             recipe.content_id,recipe.source_commit,*capabilities)

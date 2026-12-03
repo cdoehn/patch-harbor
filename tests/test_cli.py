@@ -9,7 +9,7 @@ import pytest
 import patchharbor.cli as cli
 import patchharbor.cli_commands as cli_commands
 from patchharbor.cli import main
-from patchharbor.run_report import ResultBundleStatus
+from patchharbor.run_report import BundlePublicationStatus
 
 
 class _TerminalInput(StringIO):

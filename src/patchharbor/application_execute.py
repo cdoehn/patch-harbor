@@ -45,7 +45,7 @@ from patchharbor.task_package import (
 )
 from patchharbor.payload_files import validate_bundle_payload_targets
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy
-from patchharbor.result_resources import capture_result_resources
+from patchharbor.result_resources import capture_reference_resources
 from patchharbor.run_report import (
     ExecutePrimaryOutcome,
     RunReport,
@@ -115,7 +115,7 @@ def preflight_task_bundle_repository(
 
         # Pin the running producer before payload writes, entrypoint execution,
         # or observer callbacks can change the installation/source checkout.
-        resources = capture_result_resources()
+        resources = capture_reference_resources()
         emit(RepositoryResolved(resolved.context))
 
         def reported_preflight_failure(error: PatchHarborError) -> PatchHarborError:

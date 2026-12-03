@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO, TextIO
 
 import patchharbor.api as api
-from patchharbor.api import PatchHarborError, ResultBundleStatus, RunReport
+from patchharbor.api import PatchHarborError, BundlePublicationStatus, RunReport
 from patchharbor.errors import format_tool_message
 from patchharbor.exit_status import exit_code_for_error
 from patchharbor.identifier_presentation import shorten_identifier
@@ -108,7 +108,7 @@ def _write_execute_completion(
             print(f"result_bundle_path: {report.result_bundle.path}", file=stdout)
     _write_emergency_diagnostics_notice(
         report.result_bundle.emergency_diagnostics_path,
-        failed=report.result_bundle.status is ResultBundleStatus.FAILED,
+        failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
         stderr=stderr,
     )
     return report.process_exit_code

@@ -69,7 +69,7 @@ def test_complete_immutable_admission_under_actual_lock(host):
     assert report.success and report.execution_present and len(calls)==1
     assert (repo/'stage/item').read_bytes()==b'approved payload'
     assert (repo/'execution-marker').read_text()=='approved'
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
     snapshot=api.read_reference_snapshot(report.result_bundle.path)
     assert snapshot.primary_result.success and snapshot.context.dirty
     assert snapshot.effective.files['stage/item'].content==b'approved payload'
@@ -83,7 +83,7 @@ def test_only_explicit_boolean_true_accepts(host,decision):
     no_execution(repo,report)
     assert len(calls)==1 and report.primary_tool_error.kind is api.ErrorKind.ADMISSION_REJECTED
     assert report.primary_tool_error.reason is api.FailureReason.SOURCE_ERROR
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
     snapshot=api.read_reference_snapshot(report.result_bundle.path)
     assert not snapshot.primary_result.success and not snapshot.primary_result.entrypoint_started
 
@@ -95,7 +95,7 @@ def test_callback_failure_is_closed_and_reported(host,error):
     report=guarded(host,path,digest,callback);no_execution(repo,report)
     assert report.primary_result.failure_reason is api.FailureReason.SOURCE_ERROR
     assert report.primary_tool_error.kind is api.ErrorKind.ADMISSION_REJECTED
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
 
 
 def test_wrong_digest_rejects_before_callback_and_payload(host):
@@ -201,7 +201,7 @@ def test_actual_entrypoint_failure_is_preserved(host):
     assert not report.success and report.execution_present
     assert report.primary_result.entrypoint_exit_code==29
     assert (repo/'stage/item').read_bytes()==b'approved payload'
-    assert report.result_bundle.status is api.ResultBundleStatus.CREATED
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
     assert api.read_reference_snapshot(report.result_bundle.path).primary_result.entrypoint_exit_code==29
 
 
@@ -212,7 +212,7 @@ def test_result_publication_failure_keeps_actual_executed_outcome(host,monkeypat
     monkeypatch.setattr(publication,'_verify_reference_bundle',fail)
     report=guarded(host,path,digest,lambda _:True)
     assert report.execution_present and report.primary_result.entrypoint_exit_code==0
-    assert report.result_bundle.status is api.ResultBundleStatus.FAILED
+    assert report.result_bundle.status is api.BundlePublicationStatus.FAILED
     assert report.process_exit_code==11
     assert (repo/'stage/item').read_bytes()==b'approved payload'
     assert (repo/'execution-marker').read_text()=='approved'

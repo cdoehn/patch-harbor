@@ -39,7 +39,7 @@ def main(*, request: bytes, stdout: TextIO | None = None, stderr: TextIO | None 
     ) + "\n")
     result_stream.flush()
     diagnostics = report.result_bundle.emergency_diagnostics_path
-    if report.result_bundle.status is api.ResultBundleStatus.FAILED:
+    if report.result_bundle.status is api.BundlePublicationStatus.FAILED:
         if diagnostics is not None:
             # ASCII escaping keeps this optional diagnostic safe on all pipes.
             diagnostic_stream.write(

@@ -135,7 +135,7 @@ def task_bundle_error(message: str) -> PatchHarborError:
     )
 
 
-def result_bundle_error(
+def reference_bundle_error(
     message: str,
     *,
     emergency_diagnostics_path: Path | None = None,

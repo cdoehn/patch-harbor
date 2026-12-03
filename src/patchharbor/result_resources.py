@@ -11,7 +11,7 @@ from zipfile import ZipFile
 from patchharbor.bundle_limits import exceeds_bundle_limit
 from patchharbor import __version__
 from patchharbor.chat_instructions import load_chat_template, load_bootstrap
-from patchharbor.errors import PatchHarborError, result_bundle_error
+from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor.json_document import serialize_json_document
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy
 from patchharbor.result_runtime_metadata import METADATA_PATH, UNAVAILABLE_REASONS
@@ -31,7 +31,7 @@ def _descriptor(path: str, raw: bytes) -> dict[str, object]:
 
 
 @dataclass(frozen=True, slots=True)
-class ResultRuntimePayload:
+class ReferenceRuntimePayload:
     """Immutable bytes; mutable JSON documents are created only at the boundary."""
 
     status: str
@@ -42,7 +42,7 @@ class ResultRuntimePayload:
     inner_content_bytes: int = 0
 
     @property
-    def result_format(self) -> int:
+    def reference_format(self) -> int:
         return 5
 
     def entries(self) -> tuple[tuple[str, bytes], ...]:
@@ -60,7 +60,7 @@ class ResultRuntimePayload:
                 "metadata":_descriptor(METADATA_PATH,self.metadata),
                 "artifact":descriptor}
 
-    def unavailable(self, reason: str) -> ResultRuntimePayload:
+    def unavailable(self, reason: str) -> ReferenceRuntimePayload:
         return runtime_payload(None, reason=reason)
 
     @property
@@ -68,7 +68,7 @@ class ResultRuntimePayload:
         return () if self.status == "embedded" else (f"runtime unavailable: {self.reason}",)
 
 
-def runtime_payload(artifact: PyzArtifact | None, *, reason: str | None = None) -> ResultRuntimePayload:
+def runtime_payload(artifact: PyzArtifact | None, *, reason: str | None = None) -> ReferenceRuntimePayload:
     """Prepare the sole production Runtime-3/PYZ payload for Result format 4."""
     doc = {
         'marker':'patch-harbor-runtime', 'format_version':3,
@@ -80,7 +80,7 @@ def runtime_payload(artifact: PyzArtifact | None, *, reason: str | None = None) 
     if artifact is None:
         if reason not in UNAVAILABLE_REASONS:
             raise ValueError('unsupported runtime unavailability reason')
-        return ResultRuntimePayload('unavailable',reason,serialize_json_document(doc).encode())
+        return ReferenceRuntimePayload('unavailable',reason,serialize_json_document(doc).encode())
     recipe = artifact.recipe
     path = 'runtime/' + recipe.pyz_name
     doc.update(status='embedded',reason=None,version=recipe.version,requires_python=recipe.requires_python,
@@ -91,29 +91,29 @@ def runtime_payload(artifact: PyzArtifact | None, *, reason: str | None = None) 
                capabilities=capabilities_document())
     with ZipFile(BytesIO(artifact.pyz_bytes)) as archive:
         inner_bytes = sum(info.file_size for info in archive.infolist())
-    return ResultRuntimePayload('embedded',None,serialize_json_document(doc).encode(),
+    return ReferenceRuntimePayload('embedded',None,serialize_json_document(doc).encode(),
                                 path,artifact.pyz_bytes,inner_bytes)
 
 
 @dataclass(frozen=True, slots=True)
-class PinnedResultResources:
-    runtime: ResultRuntimePayload
+class PinnedReferenceResources:
+    runtime: ReferenceRuntimePayload
     template: str | None
     template_error: str | None = None
     bootstrap: bytes | None = None
 
     def require_bootstrap(self) -> bytes:
         if self.bootstrap is None:
-            raise result_bundle_error(self.template_error or "pinned bootstrap is unavailable")
+            raise reference_bundle_error(self.template_error or "pinned bootstrap is unavailable")
         return self.bootstrap
 
     def require_template(self) -> str:
         if self.template is None:
-            raise result_bundle_error(self.template_error or "pinned chat template is unavailable")
+            raise reference_bundle_error(self.template_error or "pinned chat template is unavailable")
         return self.template
 
 
-def capture_result_resources() -> PinnedResultResources:
+def capture_reference_resources() -> PinnedReferenceResources:
     """Bind runtime/template to the executing producer before request mutation."""
     provider = PyzProvider()
     provision = provider.capture()
@@ -133,12 +133,12 @@ def capture_result_resources() -> PinnedResultResources:
             raise runtime_pyz.RuntimeDataError('invalid pinned PYZ template')
     except (PatchHarborError, OSError, UnicodeError, runtime_pyz.RuntimeDataError,
             FileChangedDuringRead, FileReadLimitExceeded, UnsupportedFileTypeError) as exc:
-        return PinnedResultResources(runtime,None,str(exc))
-    return PinnedResultResources(runtime,template,bootstrap=bootstrap)
+        return PinnedReferenceResources(runtime,None,str(exc))
+    return PinnedReferenceResources(runtime,template,bootstrap=bootstrap)
 
 
 def runtime_fits(
-    runtime: ResultRuntimePayload, *, manifest: dict[str, object], context_document: dict[str, object],
+    runtime: ReferenceRuntimePayload, *, manifest: dict[str, object], context_document: dict[str, object],
     handoff: BundleHandoff, run_report: RunReport, snapshot: RepositoryBundleSnapshot,
     execution_log: bytes | None, policy: ResourcePolicy = DEFAULT_RESOURCE_POLICY,
 ) -> bool:

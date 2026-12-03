@@ -10,7 +10,7 @@ import pytest
 from patchharbor import api
 from patchharbor import result_bundle, result_bundle_publication as publication
 from patchharbor import result_bundle_writer as writer, result_resources as resources
-from patchharbor.errors import result_bundle_error
+from patchharbor.errors import reference_bundle_error
 from patchharbor.resource_policy import ResourcePolicy
 from patchharbor.reference_reader import read_reference
 from patchharbor.pyz_artifact import PyzProvision
@@ -90,14 +90,14 @@ def test_real_publication_failures_preserve_primary_and_latest_proven_context(
         return original(archive, name, raw, **options)
 
     def fail(*args, **kwargs):
-        raise result_bundle_error("simulated publication failure")
+        raise reference_bundle_error("simulated publication failure")
 
     monkeypatch.setattr(writer, "_write_entry", write)
     if fault == "verify": monkeypatch.setattr(publication, "_verify_reference_bundle", fail)
     if fault == "replace": monkeypatch.setattr(publication, "replace_path", fail)
     report = api.execute(patch)
     assert report.primary_result.entrypoint_exit_code == exit_code
-    assert report.result_bundle.status is api.ResultBundleStatus.FAILED
+    assert report.result_bundle.status is api.BundlePublicationStatus.FAILED
     current = git(root, "rev-parse", "HEAD").stdout.strip()
     assert str(report.context.base_commit) == current
     rescue = report.result_bundle.emergency_diagnostics_path

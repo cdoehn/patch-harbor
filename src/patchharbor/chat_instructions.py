@@ -16,7 +16,7 @@ from patchharbor.bundle_handoff import (
     MAX_HANDOFF_ENTRY_BYTES,
     encode_environment,
 )
-from patchharbor.errors import result_bundle_error
+from patchharbor.errors import reference_bundle_error
 from patchharbor.platform.filesystem import (
     FileReadLimitExceeded, FileChangedDuringRead, UnsupportedFileTypeError,
 )
@@ -36,7 +36,7 @@ def _template_path() -> Path:
         source_template = module.parents[2] / CHAT_INSTRUCTIONS_NAME
         if source_template.is_file():
             return source_template
-    raise result_bundle_error("installed chat-instructions template is missing")
+    raise reference_bundle_error("installed chat-instructions template is missing")
 
 
 def _normalize_line_endings(text: str) -> str:
@@ -60,7 +60,7 @@ def load_chat_template() -> str:
         return _normalize_line_endings(raw.decode("utf-8"))
     except (OSError, UnicodeError, ValueError, FileReadLimitExceeded,
             FileChangedDuringRead, UnsupportedFileTypeError) as exc:
-        raise result_bundle_error("cannot read installed chat-instructions template") from exc
+        raise reference_bundle_error("cannot read installed chat-instructions template") from exc
 
 
 def load_bootstrap() -> bytes:
@@ -78,7 +78,7 @@ def load_bootstrap() -> bytes:
             "path": BOOTSTRAP_NAME, "size": len(raw), "sha256": sha256(raw).hexdigest()}}, raw)
         return raw
     except (OSError, ValueError, FileReadLimitExceeded, FileChangedDuringRead, UnsupportedFileTypeError) as exc:
-        raise result_bundle_error("cannot read own standalone bootstrap") from exc
+        raise reference_bundle_error("cannot read own standalone bootstrap") from exc
 
 
 def _safe_path(value: object) -> str | None:
@@ -124,7 +124,7 @@ def render_chat_handoff(
     )
     document = dict(document)
     if type(document.get("format_version")) is not int or document["format_version"] != 3:
-        raise result_bundle_error("unsupported handoff schema; migration is not supported")
+        raise reference_bundle_error("unsupported handoff schema; migration is not supported")
     bootstrap = load_bootstrap() if bootstrap is None else bootstrap
     document["bootstrap"] = {"path": BOOTSTRAP_NAME, "size": len(bootstrap),
                              "sha256": sha256(bootstrap).hexdigest()}
@@ -148,7 +148,7 @@ def render_chat_handoff(
     ).encode("utf-8")
     environment = encode_environment(document)
     if exceeds_bundle_limit(len(generated), MAX_HANDOFF_ENTRY_BYTES) or exceeds_bundle_limit(len(environment), MAX_HANDOFF_ENTRY_BYTES):
-        raise result_bundle_error("generated chat handoff exceeds its size limit") from FileReadLimitExceeded(
+        raise reference_bundle_error("generated chat handoff exceeds its size limit") from FileReadLimitExceeded(
             "generated handoff exceeds its size limit"
         )
     return BundleHandoff(generated, environment, bootstrap)

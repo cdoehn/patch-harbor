@@ -9,11 +9,11 @@ from typing import BinaryIO
 from patchharbor.progress import activity
 
 from patchharbor.bundle_handoff import BundleHandoff, CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME
-from patchharbor.errors import result_bundle_error
+from patchharbor.errors import reference_bundle_error
 from patchharbor.json_document import serialize_json_document
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
 from patchharbor.run_report import RunReport
-from patchharbor.result_resources import ResultRuntimePayload
+from patchharbor.result_resources import ReferenceRuntimePayload
 from patchharbor.resource_policy import ReferenceSnapshotLimitError, check_reference_file_count
 
 
@@ -50,15 +50,15 @@ def write_reference_bundle(
     run_report: RunReport,
     snapshot: RepositoryBundleSnapshot,
     execution_log: bytes | None = None,
-    runtime: ResultRuntimePayload | None = None,
+    runtime: ReferenceRuntimePayload | None = None,
 ) -> None:
     """Write one captured State or Result Bundle to a caller-owned binary stream."""
     try:
         check_reference_file_count(len(snapshot.base_entries), len(snapshot.untracked_entries))
     except ReferenceSnapshotLimitError as exc:
-        raise result_bundle_error(str(exc)) from exc
+        raise reference_bundle_error(str(exc)) from exc
     if run_report.execution_present != (execution_log is not None):
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "Reference bundle execution state and execution log disagree"
         )
     try:
@@ -114,4 +114,4 @@ def write_reference_bundle(
                     executable=entry.executable,
                 )
     except (OSError, RuntimeError, ValueError, zipfile.LargeZipFile) as exc:
-        raise result_bundle_error("cannot create the reference bundle") from exc
+        raise reference_bundle_error("cannot create the reference bundle") from exc

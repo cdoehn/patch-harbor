@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 import patchharbor.api as api
-from patchharbor.api import PatchHarborError, ResultBundleStatus
+from patchharbor.api import PatchHarborError, BundlePublicationStatus
 from patchharbor.context_output import context_json_result, write_context_block
 from patchharbor.errors import format_tool_message
 from patchharbor.exit_status import ExitCode, exit_code_for_error
@@ -412,7 +412,7 @@ def _execute_command(
             )
         _write_emergency_diagnostics_notice(
             report.result_bundle.emergency_diagnostics_path,
-            failed=report.result_bundle.status is ResultBundleStatus.FAILED,
+            failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
             stderr=visible_stderr,
         )
         return report.process_exit_code

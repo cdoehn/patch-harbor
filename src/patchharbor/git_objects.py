@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from patchharbor.errors import PatchHarborError, result_bundle_error
+from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor.git_commands import run_git_bytes
 from patchharbor.models import GitObjectFormat, GitObjectId, RepositoryPath
 from patchharbor.repository_paths import (
@@ -43,7 +43,7 @@ class BaseBundleEntry:
 
 
 def _error(message: str) -> PatchHarborError:
-    return result_bundle_error(message)
+    return reference_bundle_error(message)
 
 
 def _nul_records(raw: bytes, description: str) -> tuple[bytes, ...]:

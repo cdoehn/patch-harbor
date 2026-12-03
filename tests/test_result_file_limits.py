@@ -134,7 +134,7 @@ def test_publication_preserves_typed_limit_and_never_waits(tmp_path, monkeypatch
         return original(*args, **kwargs, resource_policy=replace(policy.DEFAULT_RESOURCE_POLICY, max_zip_entries=8))
     monkeypatch.setattr(publication, 'read_reference', read)
     monkeypatch.setattr(verification, 'sleep', lambda delay: pytest.fail('resource failure retried'))
-    with pytest.raises(verification.ResultVerificationError) as caught:
+    with pytest.raises(verification.ReferenceVerificationError) as caught:
         _publish(destination)
     details = caught.value.diagnostics
     assert details['verification_error_type'] == 'ZipResourceLimitError'

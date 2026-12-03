@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from patchharbor.errors import PatchHarborError, result_bundle_error
+from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor.git_commands import CANONICAL_DIFF_ARGUMENTS, run_git_bytes
 from patchharbor.models import GitObjectId, RepositoryPath
 
@@ -46,7 +46,7 @@ def capture_change_patches(
             cwd=repository.value,
         )
     except PatchHarborError as exc:
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "cannot capture repository change patches"
         ) from exc
     return GitChangePatches(staged=staged, unstaged=unstaged)

@@ -24,7 +24,7 @@ from patchharbor.errors import ErrorKind, FailureReason, PatchHarborError
 from patchharbor.exchange_state import ExchangeTaskSelection
 from patchharbor.exit_status import reason_for_exit_code
 from patchharbor.json_document import parse_json_document as _document
-from patchharbor.result_pyz import ResultPyzRuntime, read_result_pyz
+from patchharbor.result_pyz import ReferencePyzRuntime, read_reference_pyz
 from patchharbor.models import BundlePayload, GitObjectFormat, GitObjectId, RepositoryId
 from patchharbor.platform.filesystem import (
     FileChangedDuringRead, FileReadLimitExceeded, FileSystemOperationError, UnsupportedFileTypeError,
@@ -106,7 +106,7 @@ class ReferenceFacts:
     task_sha256: str | None
     completed_commit: GitObjectId | None
     format_version: int = 5
-    runtime: ResultPyzRuntime | None = None
+    runtime: ReferencePyzRuntime | None = None
     handoff_present: bool = False
     patchharbor_version: str = __version__
 
@@ -370,7 +370,7 @@ def _parse_reference_payloads(payloads: tuple[BundlePayload, ...], *,
     expected_files.update(handoff)
     runtime = None
     if verify_runtime:
-        runtime = read_result_pyz(manifest["runtime"], files, resource_policy=resource_policy)
+        runtime = read_reference_pyz(manifest["runtime"], files, resource_policy=resource_policy)
         _require(runtime.status != "unavailable" or bool(run["warnings"]),
                  "unavailable runtime requires a run warning")
         expected_files.add(runtime.metadata.path)

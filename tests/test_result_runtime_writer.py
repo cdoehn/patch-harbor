@@ -113,10 +113,10 @@ def test_runtime_budget_falls_back_without_losing_snapshot(repository, artifact,
 
 @pytest.mark.parametrize('prepared', [False, True])
 def test_missing_mandatory_template_remains_a_result_error(repository, monkeypatch, prepared):
-    from patchharbor.errors import result_bundle_error
+    from patchharbor.errors import reference_bundle_error
     root, exchange = repository
     def missing(*args):
-        raise result_bundle_error("missing canonical template")
+        raise reference_bundle_error("missing canonical template")
     # Missing means missing in the selected producer, including a prepared
     # installation such as Docker's wheel, not only the source-tree loader.
     monkeypatch.setattr(resources, "own_pyz_profile_present", lambda: prepared)
@@ -126,6 +126,6 @@ def test_missing_mandatory_template_remains_a_result_error(repository, monkeypat
                         lambda self: PyzProvision("unavailable", "resources_missing", None))
     report = api.execute(package(root, exchange, exit_code=27))
     assert report.primary_result.entrypoint_exit_code == 27
-    assert report.result_bundle.status is api.ResultBundleStatus.FAILED
+    assert report.result_bundle.status is api.BundlePublicationStatus.FAILED
     assert report.result_bundle.emergency_diagnostics_path.is_dir()
     assert not tuple(exchange.glob("*_[RS]*_Bundle_*.zip"))

@@ -13,7 +13,7 @@ from patchharbor.models import (
 )
 from patchharbor.run_report import (
     PrimaryResult,
-    ResultBundleResult,
+    BundlePublicationResult,
     RunOperation,
     RunReport,
     RunTiming,
@@ -47,5 +47,5 @@ def successful_bundle_run_report(
         repo_id=context.repo_id,
         warnings=(),
         primary_result=PrimaryResult.success_result(),
-        result_bundle=ResultBundleResult.created(final_path),
+        result_bundle=BundlePublicationResult.created(final_path),
     )

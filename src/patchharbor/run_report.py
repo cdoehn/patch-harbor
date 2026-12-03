@@ -81,7 +81,7 @@ class PrimaryResultKind(str, Enum):
         return cls.EXECUTION_ERROR
 
 
-class ResultBundleStatus(str, Enum):
+class BundlePublicationStatus(str, Enum):
     """Stable status of the Result-Bundle side of one run."""
 
     CREATED = "created"
@@ -116,7 +116,7 @@ class RunToolError:
         )
 
     @classmethod
-    def result_bundle_failure(cls, message: str) -> RunToolError:
+    def bundle_publication_failure(cls, message: str) -> RunToolError:
         return cls(
             kind=ErrorKind.RESULT_BUNDLE_ERROR,
             message=message,
@@ -149,7 +149,7 @@ class RunToolError:
             error_kind=self.kind,
             emergency_diagnostics_path=bundle.emergency_diagnostics_path,
             emergency_diagnostics_failed=(
-                bundle.status is ResultBundleStatus.FAILED
+                bundle.status is BundlePublicationStatus.FAILED
                 and bundle.emergency_diagnostics_path is None
             ),
             run_report=report,
@@ -620,21 +620,21 @@ class ExecutePrimaryOutcome:
         return cls.entrypoint_exit(entrypoint_exit_code)
 
 @dataclass(frozen=True)
-class ResultBundleResult:
+class BundlePublicationResult:
     """Result-Bundle outcome kept separate from the primary result."""
 
     attempted: bool
-    status: ResultBundleStatus
+    status: BundlePublicationStatus
     path: Path | None = None
     error: str | None = None
     emergency_diagnostics_path: Path | None = None
 
     def __post_init__(self) -> None:
-        if self.status is ResultBundleStatus.NOT_ATTEMPTED and self.attempted:
+        if self.status is BundlePublicationStatus.NOT_ATTEMPTED and self.attempted:
             raise ValueError("not_attempted Result Bundle cannot be attempted")
-        if self.status is not ResultBundleStatus.NOT_ATTEMPTED and not self.attempted:
+        if self.status is not BundlePublicationStatus.NOT_ATTEMPTED and not self.attempted:
             raise ValueError("created or failed Result Bundle must be attempted")
-        if self.status is ResultBundleStatus.CREATED:
+        if self.status is BundlePublicationStatus.CREATED:
             if (
                 self.path is None
                 or self.error is not None
@@ -672,33 +672,33 @@ class ResultBundleResult:
         return self.status.value
 
     @classmethod
-    def created(cls, path: Path) -> ResultBundleResult:
+    def created(cls, path: Path) -> BundlePublicationResult:
         return cls(
             attempted=True,
-            status=ResultBundleStatus.CREATED,
+            status=BundlePublicationStatus.CREATED,
             path=path,
         )
 
     @classmethod
-    def failed(cls, error: str) -> ResultBundleResult:
+    def failed(cls, error: str) -> BundlePublicationResult:
         return cls(
             attempted=True,
-            status=ResultBundleStatus.FAILED,
+            status=BundlePublicationStatus.FAILED,
             error=error,
         )
 
     @classmethod
-    def not_attempted(cls, error: str) -> ResultBundleResult:
+    def not_attempted(cls, error: str) -> BundlePublicationResult:
         return cls(
             attempted=False,
-            status=ResultBundleStatus.NOT_ATTEMPTED,
+            status=BundlePublicationStatus.NOT_ATTEMPTED,
             error=error,
         )
 
     def with_emergency_diagnostics(
         self,
         path: Path | None,
-    ) -> ResultBundleResult:
+    ) -> BundlePublicationResult:
         return replace(self, emergency_diagnostics_path=path)
 
     def as_run_document(self) -> dict[str, object]:
@@ -731,7 +731,7 @@ class RunReport:
     repo_id: RepositoryId | None
     warnings: tuple[str, ...]
     primary_result: PrimaryResult
-    result_bundle: ResultBundleResult
+    result_bundle: BundlePublicationResult
     primary_tool_error: RunToolError | None = None
     # In-process automatic scheduling information; persisted Result/CLI schemas
     # remain unchanged. This is not evidence of a successful Execute.
@@ -781,7 +781,7 @@ class RunReport:
                     raise ValueError(
                         "Execute primary-result kind and tool-error category disagree"
                     )
-        if self.result_bundle.status is ResultBundleStatus.NOT_ATTEMPTED:
+        if self.result_bundle.status is BundlePublicationStatus.NOT_ATTEMPTED:
             if self.repository_resolved:
                 raise ValueError(
                     "Result Bundle may be not_attempted only before "
@@ -791,11 +791,11 @@ class RunReport:
             if self.dry_run or self.execution_present:
                 raise ValueError("manual bundle runs cannot execute or be dry-runs")
             if self.primary_result.success:
-                if self.result_bundle.status is not ResultBundleStatus.CREATED:
+                if self.result_bundle.status is not BundlePublicationStatus.CREATED:
                     raise ValueError(
                         "successful manual bundle requires a created bundle and exit 0"
                     )
-            elif self.result_bundle.status is ResultBundleStatus.CREATED:
+            elif self.result_bundle.status is BundlePublicationStatus.CREATED:
                 raise ValueError(
                     "failed manual bundle requires failure status and exit 11"
                 )
@@ -811,7 +811,7 @@ class RunReport:
         repo_id: RepositoryId | None,
         warnings: tuple[str, ...],
         primary_outcome: ExecutePrimaryOutcome,
-        result_bundle: ResultBundleResult,
+        result_bundle: BundlePublicationResult,
     ) -> RunReport:
         """Build one complete Execute report from its two independent outcomes."""
         return cls(
@@ -864,7 +864,7 @@ class RunReport:
     def success(self) -> bool:
         """Semantic completion, independent of any command-line status mapping."""
         return (self.primary_result.success
-                and self.result_bundle.status is not ResultBundleStatus.FAILED)
+                and self.result_bundle.status is not BundlePublicationStatus.FAILED)
 
     @property
     def process_exit_code(self) -> int:
@@ -882,14 +882,14 @@ class RunReport:
             return self.primary_tool_error
         if (
             self.primary_result.success
-            and self.result_bundle.status is ResultBundleStatus.FAILED
+            and self.result_bundle.status is BundlePublicationStatus.FAILED
         ):
-            return RunToolError.result_bundle_failure(
+            return RunToolError.bundle_publication_failure(
                 self.result_bundle.error or "cannot create the Result Bundle"
             )
         return None
 
-    def with_result_bundle(self, result: ResultBundleResult) -> RunReport:
+    def with_bundle_publication(self, result: BundlePublicationResult) -> RunReport:
         return replace(self, result_bundle=result)
 
     def reported_error(self) -> PatchHarborError:
@@ -980,7 +980,7 @@ class RunReport:
             self.operation is not RunOperation.BUNDLE
             or not self.primary_result.success
             or self.context is None
-            or self.result_bundle.status is not ResultBundleStatus.CREATED
+            or self.result_bundle.status is not BundlePublicationStatus.CREATED
             or self.result_bundle.path is None
         ):
             raise ValueError("run report is not a successful manual bundle")
@@ -1020,5 +1020,5 @@ def unresolved_execute_report(
         repo_id=None,
         warnings=warnings,
         primary_outcome=primary_outcome,
-        result_bundle=ResultBundleResult.not_attempted(str(error)),
+        result_bundle=BundlePublicationResult.not_attempted(str(error)),
     )

@@ -18,7 +18,7 @@ from patchharbor.errors import (
     FailureReason,
     PatchHarborError,
     repository_resolution_error,
-    result_bundle_error,
+    reference_bundle_error,
 )
 from patchharbor.json_document import serialize_json_document
 from patchharbor.locks import registry_lock, repository_lock
@@ -34,7 +34,7 @@ from patchharbor.repository import inspect_local_registration, inspect_repositor
 from patchharbor.result_bundle_handoff import create_reference_handoff
 from patchharbor.result_bundle_capture import capture_reference_bundle
 from patchharbor.result_resources import (
-    PinnedResultResources, ResultRuntimePayload, capture_result_resources,
+    PinnedReferenceResources, ReferenceRuntimePayload, capture_reference_resources,
     runtime_fits,
 )
 from patchharbor.result_bundle_publication import (
@@ -46,7 +46,7 @@ from patchharbor.result_bundle_publication import (
     reference_bundle_filename,
 )
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
-from patchharbor.result_verification import ResultVerificationError
+from patchharbor.result_verification import ReferenceVerificationError
 from patchharbor.result_bundle_target import (
     ReferenceBundleTarget,
     prepare_reference_bundle_target,
@@ -55,7 +55,7 @@ from patchharbor.result_bundle_target import (
 from patchharbor.run_report import (
     ExecutePrimaryOutcome,
     PrimaryResult,
-    ResultBundleResult,
+    BundlePublicationResult,
     RunOperation,
     RunReport,
     RunSession,
@@ -181,7 +181,7 @@ def _manifest_document(
     *,
     report: RunReport,
     snapshot: RepositoryBundleSnapshot,
-    runtime: ResultRuntimePayload,
+    runtime: ReferenceRuntimePayload,
     expected_manifest: TaskManifest | None = None,
 ) -> dict[str, object]:
     context = report.context
@@ -190,7 +190,7 @@ def _manifest_document(
     document: dict[str, object] = {
         "marker": kind_for_operation(report.operation).marker,
         "patchharbor_version": __version__,
-        "format_version": runtime.result_format,
+        "format_version": runtime.reference_format,
         "created_at": report.timing.started_at_text,
         "run_id": report.run_id_text,
         "repo_id": str(context.repo_id),
@@ -227,31 +227,31 @@ def _manifest_document(
 
 
 @dataclass(frozen=True, slots=True)
-class _ResultDocuments:
+class _ReferenceDocuments:
     report: RunReport
     handoff: BundleHandoff
     manifest: dict[str, object]
     context: dict[str, object]
-    runtime: ResultRuntimePayload
+    runtime: ReferenceRuntimePayload
 
 
 def _publication_documents(
     report: RunReport, target: ReferenceBundleTarget, snapshot: RepositoryBundleSnapshot,
-    resources: PinnedResultResources, *, expected_manifest: TaskManifest | None = None,
+    resources: PinnedReferenceResources, *, expected_manifest: TaskManifest | None = None,
     receipt: dict[str, object] | None = None, execution_log: bytes | None = None,
-) -> _ResultDocuments:
+) -> _ReferenceDocuments:
     """Choose a complete runtime payload before opening the publication ZIP."""
     handoff = create_reference_handoff(report, target, template=resources.require_template(),
                                     bootstrap=resources.require_bootstrap())
     context = _context_document(report, bundle_suffix=target.bundle_suffix)
 
-    def assemble(runtime: ResultRuntimePayload) -> _ResultDocuments:
+    def assemble(runtime: ReferenceRuntimePayload) -> _ReferenceDocuments:
         completed = replace(report, warnings=tuple(dict.fromkeys((*report.warnings, *runtime.warnings))))
         manifest = _manifest_document(report=completed, snapshot=snapshot, runtime=runtime,
                                       expected_manifest=expected_manifest)
         if receipt is not None:
             manifest.update(receipt)
-        return _ResultDocuments(completed, handoff, manifest, context, runtime)
+        return _ReferenceDocuments(completed, handoff, manifest, context, runtime)
 
     documents = assemble(resources.runtime)
     if resources.runtime.status == "embedded" and not runtime_fits(
@@ -263,7 +263,7 @@ def _publication_documents(
 
 
 def _publish_documents(
-    publication: ReferenceBundlePublication, documents: _ResultDocuments,
+    publication: ReferenceBundlePublication, documents: _ReferenceDocuments,
     snapshot: RepositoryBundleSnapshot, run_directory: Path, *, execution_log: bytes | None = None,
     before_publish: Callable[[str], None] | None = None,
 ) -> PublishedReferenceBundle:
@@ -275,7 +275,7 @@ def _publish_documents(
             run_report=documents.report, handoff=documents.handoff, snapshot=snapshot,
             runtime=documents.runtime, execution_log=execution_log, before_publish=before_publish,
         )
-    except ResultVerificationError as exc:
+    except ReferenceVerificationError as exc:
         # Keep the versioned Result/run schemas unchanged. The existing error
         # string carries the classification; emergency evidence adds safe detail.
         try:
@@ -328,9 +328,9 @@ def _manual_bundle_failure(
 ) -> PatchHarborError:
     repository_resolved = repository is not None and repo_id is not None
     bundle_result = (
-        ResultBundleResult.failed(str(error))
+        BundlePublicationResult.failed(str(error))
         if repository_resolved
-        else ResultBundleResult.not_attempted(str(error))
+        else BundlePublicationResult.not_attempted(str(error))
     )
     report = RunReport(
         timing=session.finish(),
@@ -347,7 +347,7 @@ def _manual_bundle_failure(
         run_directory,
         report,
     )
-    report = report.with_result_bundle(
+    report = report.with_bundle_publication(
         report.result_bundle.with_emergency_diagnostics(emergency_path)
     )
     return PatchHarborError(
@@ -369,7 +369,7 @@ def _execute_report(
     context: RepositoryContext,
     warnings: tuple[str, ...],
     primary_outcome: ExecutePrimaryOutcome,
-    result_bundle: ResultBundleResult,
+    result_bundle: BundlePublicationResult,
 ) -> RunReport:
     return RunReport.completed_execute(
         timing=session.finish(),
@@ -396,7 +396,7 @@ def create_execute_result_bundle(
     session: RunSession,
     dry_run: bool,
     primary_outcome: ExecutePrimaryOutcome,
-    resources: PinnedResultResources,
+    resources: PinnedReferenceResources,
     execution_log: bytes | None = None,
     package_sha256: str | None = None,
     before_publish: Callable[[str], None] | None = None,
@@ -414,7 +414,7 @@ def create_execute_result_bundle(
             context=actual_context,
             warnings=warnings,
             primary_outcome=primary_outcome,
-            result_bundle=ResultBundleResult.failed(
+            result_bundle=BundlePublicationResult.failed(
                 "cannot create emergency diagnostics for the Result Bundle"
             ),
         )
@@ -434,7 +434,7 @@ def create_execute_result_bundle(
             context=captured.context,
             warnings=warnings,
             primary_outcome=primary_outcome,
-            result_bundle=ResultBundleResult.created(target.final_path),
+            result_bundle=BundlePublicationResult.created(target.final_path),
         )
         completed_commit = None
         if (package_sha256 is not None and primary_outcome.result.success
@@ -467,7 +467,7 @@ def create_execute_result_bundle(
             context=diagnostic_context,
             warnings=warnings,
             primary_outcome=primary_outcome,
-            result_bundle=ResultBundleResult.failed(str(exc)),
+            result_bundle=BundlePublicationResult.failed(str(exc)),
         )
         emergency_path, rescue_failed = _preserve_emergency_diagnostics(
             run_directory,
@@ -475,7 +475,7 @@ def create_execute_result_bundle(
         )
         if rescue_failed:
             return report
-        return report.with_result_bundle(
+        return report.with_bundle_publication(
             report.result_bundle.with_emergency_diagnostics(emergency_path)
         )
     except (OSError, RuntimeError, TypeError, ValueError):
@@ -487,7 +487,7 @@ def create_execute_result_bundle(
             context=diagnostic_context,
             warnings=warnings,
             primary_outcome=primary_outcome,
-            result_bundle=ResultBundleResult.failed(
+            result_bundle=BundlePublicationResult.failed(
                 "cannot create the Result Bundle"
             ),
         )
@@ -497,7 +497,7 @@ def create_execute_result_bundle(
         )
         if rescue_failed:
             return report
-        return report.with_result_bundle(
+        return report.with_bundle_publication(
             report.result_bundle.with_emergency_diagnostics(emergency_path)
         )
 
@@ -524,7 +524,7 @@ def _create_state_bundle(path, *, output_directory, session, observation):
     try:
         run_directory = _create_private_run_directory(session.run_id)
     except (OSError, RuntimeError) as exc:
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "cannot create emergency diagnostics for the Result Bundle",
             emergency_diagnostics_failed=True,
         ) from exc
@@ -567,7 +567,7 @@ def _create_state_bundle(path, *, output_directory, session, observation):
                     )
                 revalidate_reference_bundle_target(target, locked_registry)
 
-            resources = capture_result_resources()
+            resources = capture_reference_resources()
             captured = capture_reference_bundle(locked_repository, locked_id)
             revalidate_reference_bundle_target(target, locked_registry)
             context = captured.context
@@ -581,7 +581,7 @@ def _create_state_bundle(path, *, output_directory, session, observation):
                 repo_id=resolved_repo_id,
                 warnings=(),
                 primary_result=PrimaryResult.success_result(),
-                result_bundle=ResultBundleResult.created(target.final_path),
+                result_bundle=BundlePublicationResult.created(target.final_path),
             )
             documents = _publication_documents(
                 report, target, bundle_snapshot, resources)
@@ -604,7 +604,7 @@ def _create_state_bundle(path, *, output_directory, session, observation):
             repo_id=resolved_repo_id,
         ) from exc
     except (OSError, RuntimeError, TypeError, ValueError) as exc:
-        wrapped = result_bundle_error("cannot create the Result Bundle")
+        wrapped = reference_bundle_error("cannot create the Result Bundle")
         raise _manual_bundle_failure(
             wrapped,
             session=session,

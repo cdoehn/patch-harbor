@@ -35,7 +35,7 @@ def test_new_runtime_states_keep_typed_retry_and_hash_publication_boundary(tmp_p
         return original_write(archive,name,content,**kwargs)
     monkeypatch.setattr(writer,'_write_entry',write)
     if fault=='integrity':
-        with pytest.raises(verification.ResultVerificationError):
+        with pytest.raises(verification.ReferenceVerificationError):
             _publish(target,runtime=payload,before_publish=published.append)
         assert sleeps==[] and not published
         assert not target.final_path.exists() and not target.temporary_path.exists()

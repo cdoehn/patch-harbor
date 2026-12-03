@@ -49,7 +49,7 @@ from patchharbor.task_manifest import (
 from patchharbor.task_package import ValidatedTaskBundle
 from patchharbor.run_report import (
     PrimaryResultKind,
-    ResultBundleStatus,
+    BundlePublicationStatus,
     RunSession,
 )
 from tests.platform_support import native_script, project_environment
@@ -311,7 +311,7 @@ def test_successful_primary_outcome_becomes_exit_eleven_when_bundle_fails(
     assert exit_code_for_error(captured.value) is ExitCode.RESULT_BUNDLE_ERROR
     assert report is not None
     assert report.primary_result.kind is PrimaryResultKind.DRY_RUN_SUCCESS
-    assert report.result_bundle.status is ResultBundleStatus.FAILED
+    assert report.result_bundle.status is BundlePublicationStatus.FAILED
     assert report.process_exit_code == int(ExitCode.RESULT_BUNDLE_ERROR)
 
 
@@ -345,7 +345,7 @@ def test_primary_failure_keeps_its_exit_code_when_bundle_also_fails(
     assert exit_code_for_error(captured.value) is ExitCode.INTERPRETER_ERROR
     assert report is not None
     assert report.primary_result.kind is PrimaryResultKind.VALIDATION_ERROR
-    assert report.result_bundle.status is ResultBundleStatus.FAILED
+    assert report.result_bundle.status is BundlePublicationStatus.FAILED
     assert report.process_exit_code == int(ExitCode.INTERPRETER_ERROR)
 
 
@@ -427,7 +427,7 @@ def test_execute_result_matrix_preserves_emergency_execution_diagnostics(
         assert int(exit_code_for_error(captured_error)) == expected_exit
     assert report.primary_result.kind is expected_kind
     assert report.process_exit_code == expected_exit
-    assert report.result_bundle.status is ResultBundleStatus.FAILED
+    assert report.result_bundle.status is BundlePublicationStatus.FAILED
     emergency_path = report.result_bundle.emergency_diagnostics_path
     assert emergency_path is not None
     assert emergency_path.is_dir()
@@ -679,7 +679,7 @@ def test_repository_change_after_preflight_is_bundled_without_payload_write(
         assert report.context.base_commit == context.base_commit
         assert report.context.state_fingerprint != context.state_fingerprint
     assert report.primary_result.entrypoint_started is False
-    assert report.result_bundle.status is ResultBundleStatus.CREATED
+    assert report.result_bundle.status is BundlePublicationStatus.CREATED
     assert capture_count == 1
     assert (repository / "external.txt").read_bytes() == b"external change"
     assert not (repository / "files" / "payload.bin").exists()
@@ -744,7 +744,7 @@ def test_second_capture_failure_is_bundled_before_releasing_repository_lock(
     report = captured.value.run_report
     assert exit_code_for_error(captured.value) is ExitCode.UNSUPPORTED_REPOSITORY_STATE
     assert report is not None
-    assert report.result_bundle.status is ResultBundleStatus.CREATED
+    assert report.result_bundle.status is BundlePublicationStatus.CREATED
     assert report.primary_result.entrypoint_started is False
     assert observed_lock_codes == [int(ExitCode.REPOSITORY_BUSY)]
     assert probe_repository_lock(str(context.repo_id), environment) == 0
@@ -797,7 +797,7 @@ def test_parent_replaced_after_second_context_is_rejected_before_staging(
     assert exit_code_for_error(captured.value) is ExitCode.PAYLOAD_PREPARATION_ERROR
     assert report is not None
     assert report.primary_result.entrypoint_started is False
-    assert report.result_bundle.status is ResultBundleStatus.CREATED
+    assert report.result_bundle.status is BundlePublicationStatus.CREATED
     assert parent.read_bytes() == b"not a directory"
     assert not (repository / "assets" / "payload.bin").exists()
     assert not (repository / "executed.txt").exists()
@@ -869,7 +869,7 @@ def test_payload_write_failure_keeps_partial_files_without_starting_entrypoint(
     assert report.process_exit_code == int(ExitCode.PAYLOAD_PREPARATION_ERROR)
     assert report.primary_result.kind is PrimaryResultKind.VALIDATION_ERROR
     assert report.primary_result.entrypoint_started is False
-    assert report.result_bundle.status is ResultBundleStatus.CREATED
+    assert report.result_bundle.status is BundlePublicationStatus.CREATED
     assert report.warnings
     assert (repository / "files" / "first.bin").read_bytes() == b"first"
     assert not (repository / "files" / "second.bin").exists()
@@ -940,7 +940,7 @@ def test_process_start_failure_bundles_without_claiming_entrypoint_start(
     assert report.process_exit_code == int(ExitCode.INTERPRETER_ERROR)
     assert report.primary_result.kind is PrimaryResultKind.VALIDATION_ERROR
     assert report.primary_result.entrypoint_started is False
-    assert report.result_bundle.status is ResultBundleStatus.CREATED
+    assert report.result_bundle.status is BundlePublicationStatus.CREATED
     bundle_path = report.result_bundle.path
     assert bundle_path is not None
     with zipfile.ZipFile(bundle_path) as archive:

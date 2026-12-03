@@ -25,7 +25,7 @@ from patchharbor.result_bundle import (
     create_execute_result_bundle,
     create_state_bundle,
 )
-from patchharbor.result_resources import PinnedResultResources
+from patchharbor.result_resources import PinnedReferenceResources
 from patchharbor.run_report import ExecutePrimaryOutcome, RunReport, RunSession
 from patchharbor.application_exchange import _maintain_bundle_exchange
 
@@ -35,7 +35,7 @@ def _complete_execute_result_bundle(
     package: ValidatedTaskBundle,
     *,
     session: RunSession,
-    resources: PinnedResultResources,
+    resources: PinnedReferenceResources,
     dry_run: bool,
     warnings: tuple[str, ...],
     primary_outcome: ExecutePrimaryOutcome,

@@ -16,7 +16,7 @@ RETRY_DELAYS = (2, 3, 5, 10, 20, 20, 30, 30, 60, 60, 60)
 _T = TypeVar("_T")
 
 
-class ResultVerificationError(PatchHarborError):
+class ReferenceVerificationError(PatchHarborError):
     """Safe diagnostics also survive the existing run.json error string."""
 
     def __init__(self, diagnostics: dict[str, object]) -> None:
@@ -57,7 +57,7 @@ def _limit_failure(error: BaseException) -> ZipResourceLimitError | ReferenceSna
     return None
 
 
-class ResultVerification:
+class ReferenceVerification:
     """Share one finite sleep budget across verification and receipt hash reads."""
 
     def __init__(self, path: Path, *, require_owned: Callable[[], None],
@@ -91,7 +91,7 @@ class ResultVerification:
                 delay = next(self._delays, None) if changed is not None else None
                 if changed is None or delay is None:
                     limit = _limit_failure(exc)
-                    raise ResultVerificationError({
+                    raise ReferenceVerificationError({
                         "verification_stage": stage,
                         "verification_error_type": "FileChangedDuringRead" if changed else type(limit).__name__ if limit else "PatchHarborError",
                         "verification_error_detail": str(limit) if limit else str(exc),

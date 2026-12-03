@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZIP_STORED
 import pytest
 
 from patchharbor import api
-from patchharbor.errors import PatchHarborError, result_bundle_error
+from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor import result_bundle_publication as publication
 from patchharbor import result_bundle_writer as writer, reference_reader as reader
 from patchharbor import result_verification as verification
@@ -54,7 +54,7 @@ def test_real_initial_open_mismatch_is_retried_after_sync(destination, sleeps, m
 
 def test_all_attempts_exhausted_preserve_safe_diagnostics(destination, sleeps, monkeypatch):
     monkeypatch.setattr(reader, "read_stable_regular_file_with_sha256", unstable)
-    with pytest.raises(verification.ResultVerificationError) as caught:
+    with pytest.raises(verification.ReferenceVerificationError) as caught:
         _publish(destination)
     details = caught.value.diagnostics
     assert sleeps == [2, 3, 5, 10, 20, 20, 30, 30, 60, 60, 60]
@@ -179,7 +179,7 @@ def test_final_read_cannot_restart_exhausted_publication_wait_budget(destination
         return original(*args, **kwargs)
     monkeypatch.setattr(reader, "read_stable_regular_file_with_sha256", transient)
     monkeypatch.setattr(publication, "read_stable_regular_file_with_sha256", unstable)
-    with pytest.raises(verification.ResultVerificationError) as caught:
+    with pytest.raises(verification.ReferenceVerificationError) as caught:
         _publish(destination, before_publish=receipts.append)
     assert len(attempts) == 12 and len(receipts) == 1
     assert sum(sleeps) == 300 and len(sleeps) == 11
@@ -193,7 +193,7 @@ def test_unrelated_error_with_implicit_read_failure_context_never_retries(destin
         try:
             unstable()
         except filesystem.FileChangedDuringRead:
-            raise result_bundle_error("unrelated failure")
+            raise reference_bundle_error("unrelated failure")
     monkeypatch.setattr(publication, "_verify_reference_bundle", unrelated)
     with pytest.raises(PatchHarborError):
         _publish(destination)
@@ -250,7 +250,7 @@ def test_mount_selection_handles_escaped_paths_and_nested_local_mounts():
 def test_long_explicit_cache_extends_only_the_last_wait(destination, sleeps, monkeypatch):
     monkeypatch.setattr(verification, "publication_wait_budget", lambda path: 612)
     monkeypatch.setattr(reader, "read_stable_regular_file_with_sha256", unstable)
-    with pytest.raises(verification.ResultVerificationError) as caught:
+    with pytest.raises(verification.ReferenceVerificationError) as caught:
         _publish(destination)
     assert sleeps == [2, 3, 5, 10, 20, 20, 30, 30, 60, 60, 60, 312]
     assert caught.value.diagnostics["waited_seconds"] == 612

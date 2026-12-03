@@ -39,4 +39,4 @@ behavioral contract. This change only aligns Python names with those contracts.
 State and Result producers share reference infrastructure; execute-only names stay
 execution-specific. Historical plans and acceptance records are not rewritten.
 
-Prepared phase: 1/6. Apply acceptance: pending.
+Prepared phase: 2/6. Apply acceptance: pending.

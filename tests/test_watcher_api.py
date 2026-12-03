@@ -28,7 +28,7 @@ def test_worker_calls_public_automatic_api_once_and_transports_report(monkeypatc
         process_exit_code=code,
         automatic=api.AutomaticExecuteResult(api.AutomaticExecuteStatus.ATTEMPTED),
         result_bundle=SimpleNamespace(
-            emergency_diagnostics_path=None, status=api.ResultBundleStatus.NOT_ATTEMPTED,
+            emergency_diagnostics_path=None, status=api.BundlePublicationStatus.NOT_ATTEMPTED,
         ),
     )
 

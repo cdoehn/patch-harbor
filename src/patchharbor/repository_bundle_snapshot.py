@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from hashlib import sha256
 
-from patchharbor.errors import result_bundle_error
+from patchharbor.errors import reference_bundle_error
 from patchharbor.models import GitObjectId
 from patchharbor.resource_policy import ReferenceSnapshotLimitError, check_reference_file_count
 from patchharbor.repository_paths import (
@@ -22,9 +22,9 @@ def _canonical_mode(raw: bytes) -> str:
     try:
         mode = raw.decode("ascii", errors="strict")
     except UnicodeDecodeError as exc:
-        raise result_bundle_error("snapshot contains an invalid file mode") from exc
+        raise reference_bundle_error("snapshot contains an invalid file mode") from exc
     if mode not in _SUPPORTED_FILE_MODES:
-        raise result_bundle_error("snapshot contains an unsupported file mode")
+        raise reference_bundle_error("snapshot contains an unsupported file mode")
     return mode
 
 
@@ -48,7 +48,7 @@ class ReferenceBaseEntry:
 
     def __post_init__(self) -> None:
         if self.git_mode not in _SUPPORTED_FILE_MODES:
-            raise result_bundle_error("snapshot contains an unsupported file mode")
+            raise reference_bundle_error("snapshot contains an unsupported file mode")
         object.__setattr__(self, "size", _content_size(self.content))
 
     @property
@@ -69,7 +69,7 @@ class ReferenceUntrackedEntry:
 
     def __post_init__(self) -> None:
         if self.mode not in _SUPPORTED_FILE_MODES:
-            raise result_bundle_error("snapshot contains an unsupported file mode")
+            raise reference_bundle_error("snapshot contains an unsupported file mode")
         if not isinstance(self.content, bytes):
             raise TypeError("untracked snapshot content must be bytes")
         object.__setattr__(self, "size", len(self.content))
@@ -116,7 +116,7 @@ class RepositoryBundleSnapshot:
 
 def _require_unique_paths(paths: tuple[bytes, ...], description: str) -> None:
     if len(paths) != len(set(paths)):
-        raise result_bundle_error(f"snapshot contains duplicate {description} paths")
+        raise reference_bundle_error(f"snapshot contains duplicate {description} paths")
 
 
 def build_repository_bundle_snapshot(
@@ -134,7 +134,7 @@ def build_repository_bundle_snapshot(
     try:
         check_reference_file_count(len(raw_base_entries), len(raw_untracked_entries))
     except ReferenceSnapshotLimitError as exc:
-        raise result_bundle_error(str(exc)) from exc
+        raise reference_bundle_error(str(exc)) from exc
     base_paths = tuple(entry[0] for entry in raw_base_entries)
     untracked_paths = tuple(entry[0] for entry in raw_untracked_entries)
     _require_unique_paths(base_paths, "base")

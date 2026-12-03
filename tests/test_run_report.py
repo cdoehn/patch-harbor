@@ -21,8 +21,8 @@ from patchharbor.run_report import (
     ExecutePrimaryOutcome,
     PrimaryResult,
     PrimaryResultKind,
-    ResultBundleResult,
-    ResultBundleStatus,
+    BundlePublicationResult,
+    BundlePublicationStatus,
     RunOperation,
     RunReport,
     RunSession,
@@ -70,7 +70,7 @@ def test_run_report_drives_persisted_and_bundle_json_results(tmp_path: Path) -> 
         repo_id=context.repo_id,
         warnings=(),
         primary_result=PrimaryResult.success_result(),
-        result_bundle=ResultBundleResult.created(bundle_path),
+        result_bundle=BundlePublicationResult.created(bundle_path),
     )
 
     persisted = report.as_run_document()
@@ -174,7 +174,7 @@ def test_run_report_redacts_secret_environment_values(
             kind=PrimaryResultKind.EXECUTION_ERROR,
             failure_reason=FailureReason.RESULT_BUNDLE_ERROR,
         ),
-        result_bundle=ResultBundleResult.failed(
+        result_bundle=BundlePublicationResult.failed(
             f"bundle error contains {secret}"
         ),
     )
@@ -185,7 +185,7 @@ def test_run_report_redacts_secret_environment_values(
     assert "[redacted]" in serialized
 
     monkeypatch.setenv("PATCHHARBOR_SHORT_TOKEN", "x7")
-    short_secret_report = ResultBundleResult.failed("failure contains x7")
+    short_secret_report = BundlePublicationResult.failed("failure contains x7")
     assert "x7" not in json.dumps(
         short_secret_report.as_run_document(),
         allow_nan=False,
@@ -260,7 +260,7 @@ def test_execute_primary_outcome_maps_tool_errors_once(
         (
             RunOperation.BUNDLE,
             PrimaryResult.success_result(),
-            ResultBundleStatus.CREATED,
+            BundlePublicationStatus.CREATED,
             0,
         ),
         (
@@ -269,49 +269,49 @@ def test_execute_primary_outcome_maps_tool_errors_once(
                 kind=PrimaryResultKind.REPOSITORY_ERROR,
                 failure_reason=FailureReason.REPOSITORY_ERROR,
             ),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             int(ExitCode.RESULT_BUNDLE_ERROR),
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.dry_run_success_result(),
-            ResultBundleStatus.CREATED,
+            BundlePublicationStatus.CREATED,
             0,
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.dry_run_success_result(),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             int(ExitCode.RESULT_BUNDLE_ERROR),
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.entrypoint_success_result(),
-            ResultBundleStatus.CREATED,
+            BundlePublicationStatus.CREATED,
             0,
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.entrypoint_success_result(),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             int(ExitCode.RESULT_BUNDLE_ERROR),
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.entrypoint_exit_result(23),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             23,
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.timeout_result(),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             124,
         ),
         (
             RunOperation.EXECUTE,
             PrimaryResult.interrupted_result(),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             130,
         ),
         (
@@ -320,7 +320,7 @@ def test_execute_primary_outcome_maps_tool_errors_once(
                 kind=PrimaryResultKind.VALIDATION_ERROR,
                 failure_reason=FailureReason.INTERPRETER_ERROR,
             ),
-            ResultBundleStatus.FAILED,
+            BundlePublicationStatus.FAILED,
             int(ExitCode.INTERPRETER_ERROR),
         ),
     ),
@@ -328,7 +328,7 @@ def test_execute_primary_outcome_maps_tool_errors_once(
 def test_completed_process_exit_code_preserves_primary_result_priority(
     operation: RunOperation,
     primary_result: PrimaryResult,
-    bundle_status: ResultBundleStatus,
+    bundle_status: BundlePublicationStatus,
     expected_exit: int,
 ) -> None:
     assert completed_process_exit_code(
@@ -439,16 +439,16 @@ def test_primary_result_rejects_conflated_process_codes() -> None:
 
 def test_result_bundle_outcome_rejects_inconsistent_state(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
-        ResultBundleResult(
+        BundlePublicationResult(
             attempted=True,
-            status=ResultBundleStatus.CREATED,
+            status=BundlePublicationStatus.CREATED,
             path=tmp_path / "bundle.zip",
             emergency_diagnostics_path=tmp_path / "emergency",
         )
     with pytest.raises(ValueError):
-        ResultBundleResult(
+        BundlePublicationResult(
             attempted=True,
-            status=ResultBundleStatus.FAILED,
+            status=BundlePublicationStatus.FAILED,
         )
 
 
@@ -474,7 +474,7 @@ def test_manual_bundle_report_rejects_execution_or_created_failure(
                 entrypoint_started=True,
                 entrypoint_exit_code=0,
             ),
-            result_bundle=ResultBundleResult.created(tmp_path / "bundle.zip"),
+            result_bundle=BundlePublicationResult.created(tmp_path / "bundle.zip"),
         )
     with pytest.raises(ValueError):
         RunReport(
@@ -489,7 +489,7 @@ def test_manual_bundle_report_rejects_execution_or_created_failure(
                 kind=PrimaryResultKind.REPOSITORY_ERROR,
                 failure_reason=FailureReason.REPOSITORY_ERROR,
             ),
-            result_bundle=ResultBundleResult.created(tmp_path / "invalid.zip"),
+            result_bundle=BundlePublicationResult.created(tmp_path / "invalid.zip"),
         )
 
 def test_run_timestamps_uuid_and_paths_are_canonical(tmp_path: Path) -> None:
@@ -543,7 +543,7 @@ def test_resolved_execute_report_cannot_leave_bundle_unattempted(
                 kind=PrimaryResultKind.STATE_MISMATCH,
                 failure_reason=FailureReason.STATE_MISMATCH,
             ),
-            result_bundle=ResultBundleResult.not_attempted(
+            result_bundle=BundlePublicationResult.not_attempted(
                 "repository has already been resolved"
             ),
         )
@@ -563,7 +563,7 @@ def test_execute_report_is_single_source_for_completion_representations(
         error_kind=ErrorKind.STATE_MISMATCH,
     )
     outcome = ExecutePrimaryOutcome.from_tool_error(primary_error)
-    bundle_result = ResultBundleResult.failed(
+    bundle_result = BundlePublicationResult.failed(
         "secondary bundle failure"
     ).with_emergency_diagnostics(emergency_path)
     report = RunReport(
@@ -606,7 +606,7 @@ def test_entrypoint_exit_does_not_become_a_tool_error_when_bundle_fails(
     repository.mkdir()
     context = _context(repository)
     outcome = ExecutePrimaryOutcome.entrypoint_exit(23)
-    bundle_result = ResultBundleResult.failed("bundle failed")
+    bundle_result = BundlePublicationResult.failed("bundle failed")
     report = RunReport(
         timing=_timing(),
         operation=RunOperation.EXECUTE,
@@ -638,7 +638,7 @@ def test_bundle_failure_becomes_effective_error_only_after_primary_success(
     repository.mkdir()
     context = _context(repository)
     outcome = ExecutePrimaryOutcome.entrypoint_success()
-    bundle_result = ResultBundleResult.failed("bundle publication failed")
+    bundle_result = BundlePublicationResult.failed("bundle publication failed")
     report = RunReport(
         timing=_timing(),
         operation=RunOperation.EXECUTE,
@@ -696,7 +696,7 @@ def test_execute_report_rejects_partial_repository_resolution(
             repo_id=_REPO_ID if repo_id_present else None,
             warnings=(),
             primary_result=outcome.result,
-            result_bundle=ResultBundleResult.not_attempted(
+            result_bundle=BundlePublicationResult.not_attempted(
                 "repository was not safely resolved"
             ),
             primary_tool_error=outcome.tool_error,
@@ -716,7 +716,7 @@ def test_execute_result_reports_dry_run_without_execution(tmp_path: Path) -> Non
         repo_id=context.repo_id,
         warnings=(),
         primary_result=PrimaryResult.dry_run_success_result(),
-        result_bundle=ResultBundleResult.created(bundle_path),
+        result_bundle=BundlePublicationResult.created(bundle_path),
     )
 
     result = report.execute_result()

@@ -39,7 +39,7 @@ def test_scoped_worker_passes_full_physical_binding_to_public_api(monkeypatch, t
         calls.append(kwargs)
         return SimpleNamespace(automatic=api.AutomaticExecuteResult(api.AutomaticExecuteStatus.NO_CANDIDATE),
             execute_json_envelope=lambda: {'command': 'execute', 'process_exit_code': 10},
-            process_exit_code=10, result_bundle=SimpleNamespace(status=api.ResultBundleStatus.NOT_ATTEMPTED, emergency_diagnostics_path=None))
+            process_exit_code=10, result_bundle=SimpleNamespace(status=api.BundlePublicationStatus.NOT_ATTEMPTED, emergency_diagnostics_path=None))
     monkeypatch.setattr(api, 'execute_next', execute)
     output = StringIO()
     assert worker.main(request=encode_scope((target,)), stdout=output, stderr=StringIO()) == 10

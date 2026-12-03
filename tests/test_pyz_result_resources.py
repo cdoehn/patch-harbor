@@ -31,8 +31,8 @@ def test_prepared_payload_matches_strict_native_reader(monkeypatch,tmp_path,kind
     facts,_=read_reference(reference)
     assert facts.format_version==5 and facts.runtime.status==payload.status
     assert 'artifact' in payload.document() and 'wheel' not in payload.document()
-    assert payload.result_format==5
-    assert payload.unavailable('resource_limit').result_format==5
+    assert payload.reference_format==5
+    assert payload.unavailable('resource_limit').reference_format==5
     assert len(payload.entries())==(2 if embedded else 1)
     with pytest.raises(FrozenInstanceError):payload.artifact_bytes=b'changed'
 
@@ -146,7 +146,7 @@ def test_required_template_failure_still_preserves_actual_error_diagnostics(repo
     damage(source,'directory',pyz.CHAT_PATH)
     report=api.execute(package(*repository,exit_code=23))
     assert report.primary_result.entrypoint_exit_code==23
-    assert report.result_bundle.status is api.ResultBundleStatus.FAILED
+    assert report.result_bundle.status is api.BundlePublicationStatus.FAILED
     assert report.result_bundle.emergency_diagnostics_path.is_dir()
 
 
@@ -159,4 +159,4 @@ def test_default_writer_retains_current_contract_until_switch(repository):
 def test_unexpected_provider_failures_and_cancellation_are_not_runtime_fallback(monkeypatch,fault):
     def fail(*args,**kwargs):raise fault
     monkeypatch.setattr(resources.PyzProvider,'capture',fail)
-    with pytest.raises(type(fault)):resources.capture_result_resources()
+    with pytest.raises(type(fault)):resources.capture_reference_resources()

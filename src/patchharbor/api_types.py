@@ -39,7 +39,7 @@ from patchharbor.progress import (
     RequestStarted, ScriptPrepared,
 )
 from patchharbor.run_report import (
-    PrimaryResult, PrimaryResultKind, ResultBundleResult, ResultBundleStatus,
+    PrimaryResult, PrimaryResultKind, BundlePublicationResult, BundlePublicationStatus,
     RunOperation, RunReport, RunTiming, RunToolError,
 )
 
@@ -67,7 +67,7 @@ class UnregisterResult:
 
 
 @dataclass(frozen=True, slots=True)
-class BundleResult:
+class StateBundleResult:
     """One published manual bundle plus its unchanged structured run report."""
 
     report: RunReport

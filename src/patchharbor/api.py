@@ -24,14 +24,14 @@ from typing import TextIO
 from patchharbor.bundle_limits import bundle_size_scope as _bundle_size_scope
 import patchharbor.application as _application
 from patchharbor.api_types import (
-    ActivityEvent, BundleResult, CandidateSelector, ConfigurationResult,
+    ActivityEvent, StateBundleResult, CandidateSelector, ConfigurationResult,
     AdmissionCallback, TaskAdmission,
     SafeExportPlan, SafeExportError, SafeExportErrorCode,
     DirectoryCandidate, GitObjectFormat, GitObjectId, OutputStreams, PackageFile,
     PrimaryResult, PrimaryResultKind, ProgressEvent, ProgressObserver,
     RegistryListResult, RegistryRepository, RegistryStatus, RepositoryContext,
     RepositoryId, RepositoryPath, RepositoryResolved, RequestStarted,
-    ResultBundleResult, ResultBundleStatus, RunOperation, RunReport, RunTiming,
+    BundlePublicationResult, BundlePublicationStatus, RunOperation, RunReport, RunTiming,
     RunToolError, ScriptPrepared, ScriptResult, UnregisterResult,
     TaskEntry, TaskEntryRole, TaskInspection, TaskManifest, TaskMessage,
     TaskValidationResult, TaskValidationScope, ReferenceContext, ReferenceBundleKind,
@@ -56,7 +56,7 @@ PathInput = str | os.PathLike[str]
 
 __all__ = [
     "monitor_live", "watcher_observation", "monitor_artifacts", "monitor_overview", "monitor_log", "monitor_snapshot", "MonitorSnapshot", "MonitorRepository", "MonitorExchange",
-    "ActivityEvent", "BundleResult", "CandidateSelector", "ConfigurationResult",
+    "ActivityEvent", "StateBundleResult", "CandidateSelector", "ConfigurationResult",
     "AdmissionCallback", "TaskAdmission", "execute_guarded",
     "SafeExportPlan", "SafeExportError", "SafeExportErrorCode", "prepare_reference_export",
     "DEFAULT_TIMEOUT_SECONDS", "DirectoryCandidate", "ErrorKind", "FailureReason",
@@ -64,7 +64,7 @@ __all__ = [
     "PatchHarborError", "PrimaryResult", "PrimaryResultKind", "ProgressEvent",
     "ProgressObserver", "RegistryListResult", "RegistryRepository", "RegistryStatus",
     "RepositoryContext", "RepositoryId", "RepositoryPath", "RepositoryResolved",
-    "RequestStarted", "ResultBundleResult", "ResultBundleStatus", "RunOperation",
+    "RequestStarted", "BundlePublicationResult", "BundlePublicationStatus", "RunOperation",
     "RunReport", "RunTiming", "RunToolError", "ScriptPrepared", "ScriptResult",
     "UnregisterResult", "execute", "execute_next", "bundle", "configure_archive_directory",
     "configure_bundle_suffix", "configure_exchange_directory", "configuration",
@@ -311,7 +311,7 @@ def bundle(
     capture_mode: str = "git", export_plan: SafeExportPlan | None = None,
     observer: ProgressObserver | None = None,
     force: bool = False,
-) -> BundleResult:
+) -> StateBundleResult:
     """Publish a State Bundle, using Exchange unless output is explicit."""
     with _bundle_size_scope(force):
         path = _path(repository, "repository")
@@ -327,7 +327,7 @@ def bundle(
                 result = export_reference(path, plan=export_plan, output_directory=destination)
             else:
                 result = _application.bundle_repository(path, output_directory=destination)
-            return BundleResult(result.report)
+            return StateBundleResult(result.report)
 
 
 def _inspection_arguments(

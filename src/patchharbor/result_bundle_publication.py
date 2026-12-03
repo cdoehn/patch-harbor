@@ -19,7 +19,7 @@ from uuid import UUID
 from patchharbor.progress import activity
 
 from patchharbor.bundle_handoff import BundleHandoff
-from patchharbor.errors import PatchHarborError, result_bundle_error
+from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor.identifier_presentation import shorten_identifier
 from patchharbor.platform.filesystem import (
     MetadataSyncStatus,
@@ -31,12 +31,12 @@ from patchharbor.platform.filesystem import (
     sync_regular_file_best_effort,
 )
 from patchharbor.platform.file_handles import open_regular_nofollow
-from patchharbor.result_verification import ResultVerification
+from patchharbor.result_verification import ReferenceVerification
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
 from patchharbor.reference_reader import read_reference
 from patchharbor.run_report import RunReport, RunSession
 from patchharbor.result_bundle_writer import write_reference_bundle
-from patchharbor.result_resources import ResultRuntimePayload
+from patchharbor.result_resources import ReferenceRuntimePayload
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
 
 
@@ -117,7 +117,7 @@ def reserve_reference_bundle_publication(
     )
     try:
         if path_kind(publication.final_path) is not PathKind.MISSING:
-            raise result_bundle_error("reference bundle destination already exists")
+            raise reference_bundle_error("reference bundle destination already exists")
         reservation_token = secrets.token_bytes(32)
         with publication.temporary_path.open("xb") as destination:
             destination.write(reservation_token)
@@ -126,7 +126,7 @@ def reserve_reference_bundle_publication(
     except PatchHarborError:
         raise
     except OSError as exc:
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "cannot reserve the reference bundle temporary path"
         ) from exc
     return ReferenceBundlePublication(
@@ -171,7 +171,7 @@ def _require_owned_temporary_file(
     expected: os.stat_result,
 ) -> None:
     if not _same_regular_file(path, expected):
-        raise result_bundle_error(
+        raise reference_bundle_error(
             "reference bundle temporary file changed during publication"
         )
 
@@ -213,11 +213,11 @@ def _verify_reference_bundle(path: Path, *, execution_present: bool,
     try:
         facts, digest = read_reference(path, expected_identity=expected_identity)
     except (PatchHarborError, OSError, RuntimeError, ValueError) as exc:
-        raise result_bundle_error(f"reference bundle integrity verification failed: {exc}") from exc
+        raise reference_bundle_error(f"reference bundle integrity verification failed: {exc}") from exc
     if not facts.handoff_present:
-        raise result_bundle_error("Result publication requires passive handoff data")
+        raise reference_bundle_error("Result publication requires passive handoff data")
     if facts.primary_result.entrypoint_started != execution_present:
-        raise result_bundle_error("reference bundle execution state changed")
+        raise reference_bundle_error("reference bundle execution state changed")
     return digest
 
 
@@ -231,7 +231,7 @@ def _publication_destination(
     try:
         if publication.reservation_stat is None:
             if path_kind(publication.temporary_path) is not PathKind.MISSING:
-                raise result_bundle_error(
+                raise reference_bundle_error(
                     "reference bundle temporary path already exists"
                 )
             if directory_guard is None:
@@ -253,12 +253,12 @@ def _publication_destination(
                     owned_stat,
                 )
             ):
-                raise result_bundle_error(
+                raise reference_bundle_error(
                     "reference bundle temporary reservation changed"
                 )
             stream.seek(0)
             if stream.read() != publication.reservation_token:
-                raise result_bundle_error(
+                raise reference_bundle_error(
                     "reference bundle temporary reservation changed"
                 )
             stream.seek(0)
@@ -267,7 +267,7 @@ def _publication_destination(
     except PatchHarborError:
         raise
     except OSError as exc:
-        raise result_bundle_error("cannot create the reference bundle") from exc
+        raise reference_bundle_error("cannot create the reference bundle") from exc
     finally:
         if descriptor is not None:
             os.close(descriptor)
@@ -285,7 +285,7 @@ def publish_reference_bundle(
     snapshot: RepositoryBundleSnapshot,
     execution_log: bytes | None = None,
     before_publish: Callable[[str], None] | None = None,
-    runtime: ResultRuntimePayload | None = None,
+    runtime: ReferenceRuntimePayload | None = None,
     directory_guard=None,
     before_atomic_publish: Callable[[], None] | None = None,
 ) -> PublishedReferenceBundle:
@@ -312,7 +312,7 @@ def publish_reference_bundle(
         if directory_guard is not None:
             directory_guard.verify()
         if path_kind(publication.final_path) is not PathKind.MISSING:
-            raise result_bundle_error("reference bundle destination already exists")
+            raise reference_bundle_error("reference bundle destination already exists")
 
         with _publication_destination(publication, directory_guard) as (
             destination,
@@ -345,7 +345,7 @@ def publish_reference_bundle(
             directory_sync = sync_directory_best_effort(publication.temporary_path.parent)
             return file_sync, directory_sync
 
-        verification = ResultVerification(publication.temporary_path,
+        verification = ReferenceVerification(publication.temporary_path,
                                           require_owned=require_owned, synchronize=synchronize)
         activity("VERIFY", "Verify temporary Result structure, required files and CRC")
         digest = verification.run(
@@ -367,7 +367,7 @@ def publish_reference_bundle(
             ).sha256,
         )
         if final_digest != digest:
-            raise result_bundle_error("reference bundle bytes changed before publication")
+            raise reference_bundle_error("reference bundle bytes changed before publication")
         verified = True
         if before_atomic_publish is not None:
             before_atomic_publish()
@@ -397,7 +397,7 @@ def publish_reference_bundle(
             exc.published_path = published_path
         raise
     except OSError as exc:
-        error = result_bundle_error("cannot publish the reference bundle")
+        error = reference_bundle_error("cannot publish the reference bundle")
         if directory_guard is not None:
             published_path = locate_published() or published_path
             error.published_path = published_path

@@ -43,7 +43,7 @@ through the public reader. The source inventory is bound before Execute and must
 match the actual confirmed Execute commit. A recipe's own metadata is not a trusted
 substitute for this external provenance.
 
-On success use `BundleResult.path`, `context`, `report`, `run_id` and
+On success use `StateBundleResult.path`, `context`, `report`, `run_id` and
 `publication_durability`; retain the complete external Result SHA-256. Handle
 `SafeExportError.code`, `emergency_diagnostics_path`,
 `emergency_diagnostics_failed` and `published_path`. A late cleanup/interrupt
