@@ -28,7 +28,7 @@ def test_built_artifact_safe_export_and_offline_native_read(
     calls = arm_helper(tmp_path, case.repository, 'clean') if kind == 'filter' else None
     before = source_bytes(case.repository)
     recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.materialize(recipe, lambda name, size: (built_result_source / name).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (built_result_source / name).read_bytes())
     artifact = tmp_path / recipe.pyz_name
     artifact.write_bytes(raw)
     selected = artifact if route == 'pyz' else built_result_source

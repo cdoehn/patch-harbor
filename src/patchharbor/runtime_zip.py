@@ -9,7 +9,7 @@ def _require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def bounded_directory(raw: bytes, policy, *, max_entries: int = 1000) -> int:
+def preflight_zip_directory(raw: bytes, policy, *, max_entries: int = 1000) -> int:
     """Bound metadata allocation before ZipFile builds its complete member list.
 
     This only preflights the fixed canonical envelope; ZipFile and the profile

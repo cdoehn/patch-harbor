@@ -52,12 +52,12 @@ def _require_same_directory_metadata(before, after, reason: str) -> None:
                                 before=before, after=after)
 
 
-def _name(name: str) -> None:
+def _validate_child_name(name: str) -> None:
     if not name or name in ('.', '..') or any(c in name for c in '/\\\0'):
         raise ValueError('a direct child name is required')
 
 
-def _plain(metadata: os.stat_result, *, directory: bool) -> None:
+def _require_plain_source_entry(metadata: os.stat_result, *, directory: bool) -> None:
     permitted = stat.S_ISDIR if directory else stat.S_ISREG
     if not permitted(metadata.st_mode) or getattr(metadata, 'st_file_attributes', 0) & 0x400:
         raise UnsupportedFileTypeError('non-link directory or regular file required')
@@ -78,7 +78,7 @@ class SourceDirectory:
     descriptor: int | None
 
     def child_stat(self, name: str) -> os.stat_result:
-        _name(name)
+        _validate_child_name(name)
         return ((self.path/name).lstat() if self.descriptor is None
                 else os.stat(name, dir_fd=self.descriptor, follow_symlinks=False))
 
@@ -89,16 +89,16 @@ class SourceDirectory:
 
     def revalidate(self) -> None:
         current=self.path.lstat()
-        _plain(current, directory=True)
+        _require_plain_source_entry(current, directory=True)
         _require_same_directory_metadata(self.metadata, current, 'source-directory-changed')
         if self.descriptor is not None and not os.path.samestat(os.fstat(self.descriptor), current):
             raise FileChangedDuringRead('source-directory-replaced')
 
     @contextmanager
     def child(self, name: str, expected: os.stat_result) -> Iterator[SourceDirectory]:
-        _name(name)
+        _validate_child_name(name)
         current=self.child_stat(name)
-        _plain(current, directory=True)
+        _require_plain_source_entry(current, directory=True)
         _require_same_directory_metadata(expected, current, 'source-directory-changed')
         with ExitStack() as stack:
             path=self.path/name
@@ -111,7 +111,7 @@ class SourceDirectory:
                 descriptor=open_directory_nofollow(Path(name), parent_fd=self.descriptor)
                 stack.callback(os.close,descriptor)
                 opened=os.fstat(descriptor)
-            _plain(opened,directory=True)
+            _require_plain_source_entry(opened,directory=True)
             _require_same_directory_metadata(expected, opened, 'source-directory-open-changed')
             directory=SourceDirectory(path,opened,descriptor)
             directory.revalidate()
@@ -122,27 +122,27 @@ class SourceDirectory:
     def open_file(self, name: str, expected: os.stat_result):
         """Pin a regular file and keep path/descriptor observations separate."""
         initial=self.child_stat(name)
-        _plain(initial,directory=False)
+        _require_plain_source_entry(initial,directory=False)
         if metadata_signature(initial) != metadata_signature(expected):
             raise FileChangedDuringRead('source-file-changed-since-scan')
         path=self.path/name if self.descriptor is None else Path(name)
         descriptor=open_regular_nofollow(path,parent_fd=self.descriptor)
         try:
             opened=capture_descriptor_metadata(descriptor)
-            _plain(opened,directory=False)
+            _require_plain_source_entry(opened,directory=False)
             if not _same_path_and_open_file_state(initial,opened,allow_path_identity_fallback=False):
                 raise FileChangedDuringRead('source-file-open-changed')
             current=self.child_stat(name)
-            _plain(current,directory=False)
+            _require_plain_source_entry(current,directory=False)
             if metadata_signature(current)!=metadata_signature(initial):
                 raise FileChangedDuringRead('source-file-path-changed')
             yield descriptor, opened
             finished=capture_descriptor_metadata(descriptor)
-            _plain(finished,directory=False)
+            _require_plain_source_entry(finished,directory=False)
             if not _same_open_file_state(opened,finished):
                 raise FileChangedDuringRead('source-file-changed-during-read')
             final=self.child_stat(name)
-            _plain(final,directory=False)
+            _require_plain_source_entry(final,directory=False)
             if (metadata_signature(final)!=metadata_signature(initial)
                     or not _same_path_and_open_file_state(final,finished,allow_path_identity_fallback=False)):
                 raise FileChangedDuringRead('source-file-final-state-changed')
@@ -179,7 +179,7 @@ def open_source_root(root: Path) -> Iterator[SourceDirectory]:
     if not root.is_absolute():
         raise ValueError('source root must be physically resolved')
     initial=root.lstat()
-    _plain(initial,directory=True)
+    _require_plain_source_entry(initial,directory=True)
     with ExitStack() as stack:
         if is_windows():
             for parent in reversed((root,*root.parents)):

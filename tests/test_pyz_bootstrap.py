@@ -206,7 +206,7 @@ def test_fresh_stdlib_only_process_prepares_imports_and_uses_built_pyz_without_s
     built_result_source,request_files,tmp_path,
 ):
     recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.materialize(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
     files,_=reference_entries(handoff=True)
     reference=tmp_path/'future-result.zip';write_reference(reference,attach_pyz(files,raw))
     outside=tmp_path/'outside';outside.mkdir()
@@ -248,7 +248,7 @@ print(json.dumps({'package_sha256':packed.package_sha256,'path':str(packed.path)
 @pytest.mark.parametrize('isolated',[False,True])
 def test_direct_pyz_cli_pack_inspect_validate_outside_checkout(built_result_source,request_files,tmp_path,isolated):
     recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.materialize(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
     runtime=tmp_path/recipe.pyz_name;runtime.write_bytes(raw)
     outside=tmp_path/'outside';outside.mkdir()
     (outside/'patchharbor.py').write_bytes(b'raise AssertionError("foreign CWD")\n')

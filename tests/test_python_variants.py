@@ -182,7 +182,7 @@ def test_writer_uses_python310_requirement_and_start_bytes(built_result_source):
 @pytest.mark.parametrize('requirement', ['>=3.10'])
 def test_built_reader_variant_bootstraps_and_packs_in_fresh_stdlib_process(built_result_source, tmp_path, requirement):
     recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.materialize(recipe, lambda name, size: (built_result_source / name).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (built_result_source / name).read_bytes())
     # Explicit variant fixture; the normal writer now produces >=3.10.
     raw = rewrite(raw, recipe_changes={'requires_python': requirement},
                   payload_changes={n: pyz.main_bytes(requirement) for n in ('__main__.py', pyz.MAIN_PATH)})

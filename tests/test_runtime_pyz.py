@@ -28,7 +28,7 @@ def test_pyz_profile_roundtrips_canonically_without_code_execution(monkeypatch):
     payloads['patchharbor/never_import.py'] = b'raise AssertionError("described code executed")\n'
     recipe, source, artifact = prepared(payloads)
     assert read(artifact) == recipe
-    assert pyz.materialize(recipe, lambda name, size: source[name]) == artifact
+    assert pyz.build_pyz_bytes(recipe, lambda name, size: source[name]) == artifact
     assert pyz.parse_recipe(recipe.data) == recipe
     assert recipe.pyz_name == f'patchharbor-{__version__}.pyz'
     with ZipFile(BytesIO(artifact)) as archive:
@@ -73,13 +73,13 @@ def test_materializer_reads_each_bounded_resource_once_and_rejects_wrong_capture
     calls = []
     def capture(name, size):
         calls.append((name, size)); assert len(payloads[name]) == size; return payloads[name]
-    pyz.materialize(recipe, capture)
+    pyz.build_pyz_bytes(recipe, capture)
     assert len({name for name, _ in calls}) == len(calls)
     assert sum(name == pyz.MAIN_PATH for name,_ in calls) == 1
     with pytest.raises(pyz.RuntimeDataError):
-        pyz.materialize(recipe, lambda name,size: b'x' * size)
+        pyz.build_pyz_bytes(recipe, lambda name,size: b'x' * size)
     with pytest.raises(pyz.RuntimeDataError):
-        pyz.materialize(replace(recipe, version=other_version), capture)
+        pyz.build_pyz_bytes(replace(recipe, version=other_version), capture)
 
 
 @pytest.mark.parametrize('name', [
@@ -129,7 +129,7 @@ def test_even_rehashed_recipe_must_obey_closed_schema_inventory_and_identities(f
                 entry.update(size=len(payloads[pyz.IDENTITY_PATH]),sha256=pyz.sha256(payloads[pyz.IDENTITY_PATH]))
     with pytest.raises(pyz.RuntimeDataError):
         changed = pyz.parse_recipe(signed(doc))
-        pyz.materialize(changed,lambda name,size:payloads[name])
+        pyz.build_pyz_bytes(changed,lambda name,size:payloads[name])
 
 
 @pytest.mark.parametrize('kind', ['duplicate_key','nonfinite','whitespace','bom','wrong_content_id'])
@@ -194,13 +194,13 @@ def test_runtime_resource_and_shared_budgets_are_independent(monkeypatch):
         pyz.read_pyz(raw,policy=DEFAULT_RESOURCE_POLICY,remaining_bytes=1)
     monkeypatch.setattr(pyz,'MAX_PYZ_BYTES',len(raw)-1)
     with pytest.raises(pyz.RuntimeLimitError):read(raw)
-    with pytest.raises(pyz.RuntimeLimitError):pyz.materialize(recipe,lambda name,size:source[name])
+    with pytest.raises(pyz.RuntimeLimitError):pyz.build_pyz_bytes(recipe,lambda name,size:source[name])
 
 
 @pytest.mark.packaging
 def test_normal_wheel_prepares_distinct_finite_profiles_without_watcher_in_pyz(built_result_source):
     pyz_recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    pyz_raw=pyz.materialize(pyz_recipe,lambda name,size:(built_result_source/name).read_bytes())
+    pyz_raw=pyz.build_pyz_bytes(pyz_recipe,lambda name,size:(built_result_source/name).read_bytes())
     assert read(pyz_raw)==pyz_recipe
     # Production installation retains the Watcher, while only its Core-PYZ
     # runtime profile is prepared. Legacy wheel readers have separate fixtures.
@@ -235,7 +235,7 @@ def test_built_pyz_entrypoint_imports_shared_cli_without_install_or_watcher(buil
     import subprocess
     import sys
     recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.materialize(recipe, lambda name,size:(built_result_source/name).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name,size:(built_result_source/name).read_bytes())
     candidate = tmp_path / recipe.pyz_name;candidate.write_bytes(raw)
     outside = tmp_path / 'outside';outside.mkdir()
     env = {k:v for k,v in os.environ.items() if k not in ('PYTHONPATH','PYTHONHOME')}

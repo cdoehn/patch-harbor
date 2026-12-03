@@ -17,10 +17,10 @@ from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
 from patchharbor.runtime_pyz import (
     CHAT_PATH, DOC_PATH, LICENSE_PATH, BOOTSTRAP_PATH, RECIPE_PATH, MAX_RECIPE_BYTES,
     MAX_PYZ_BYTES, MAX_CONTENT_BYTES, PyzRecipe, RuntimeDataError, RuntimeLimitError,
-    materialize, parse_recipe, producer_id, read_pyz, sha256,
+    build_pyz_bytes, parse_recipe, producer_id, read_pyz, sha256,
 )
 from patchharbor.runtime_sources import ZipResources, own_resources
-from patchharbor.runtime_zip import bounded_directory
+from patchharbor.runtime_zip import preflight_zip_directory
 
 
 def own_pyz_profile_present() -> bool:
@@ -95,7 +95,7 @@ class PyzProvider:
             if isinstance(source, ZipResources):
                 raw = source.capture(MAX_PYZ_BYTES)
                 try:
-                    bounded_directory(raw, DEFAULT_RESOURCE_POLICY)
+                    preflight_zip_directory(raw, DEFAULT_RESOURCE_POLICY)
                 except ValueError as exc:
                     raise RuntimeDataError("invalid own ZIP directory") from exc
                 with ZipFile(BytesIO(raw)) as archive:
@@ -152,7 +152,7 @@ class PyzProvider:
             if producer_id(recipe) != self._producer_id:
                 return PyzProvision('unavailable', 'source_changed', None)
             if raw is None:
-                raw = materialize(recipe, source.read)
+                raw = build_pyz_bytes(recipe, source.read)
             # At this point both input forms have passed the complete same data
             # profile. Read the exact documents from these pinned canonical bytes.
             with ZipFile(BytesIO(raw)) as archive:

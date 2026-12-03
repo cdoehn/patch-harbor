@@ -287,7 +287,7 @@ def canonical_pyz_from_wheel(wheel: Path):
     profile = backend._pyz_recipe_module()
     with zipfile.ZipFile(wheel) as archive:
         recipe = profile.parse_recipe(archive.read(profile.RECIPE_PATH))
-        raw = profile.materialize(recipe, lambda name, size: archive.read(name))
+        raw = profile.build_pyz_bytes(recipe, lambda name, size: archive.read(name))
     profile.read_pyz(raw, policy=SimpleNamespace(max_zip_entries=1000, max_content_bytes=256*1024*1024),
                      remaining_bytes=profile.MAX_CONTENT_BYTES)
     return recipe, raw

@@ -22,7 +22,7 @@ from .runtime_profile import (
     VERSION_PATTERN as _VERSION, PATH_SEGMENT_PATTERN as _SEGMENT,
     RESOURCE_ROOT, CHAT_PATH, DOC_PATH, BOOTSTRAP_PATH,
 )
-from .runtime_zip import bounded_directory
+from .runtime_zip import preflight_zip_directory
 
 
 PROFILE = 'patchharbor-core-no-watcher-v1'
@@ -194,7 +194,7 @@ def create_recipe(payloads: Mapping[str, bytes], *, version: str, requires_pytho
     return recipe, identity
 
 
-def materialize(recipe: PyzRecipe, read: Callable[[str, int], bytes]) -> bytes:
+def build_pyz_bytes(recipe: PyzRecipe, read: Callable[[str, int], bytes]) -> bytes:
     _require(parse_recipe(recipe.data) == recipe, 'PYZ recipe value differs from bytes')
     sizes = [(e.path, e.size) for e in recipe.entries] + [(RECIPE_PATH, len(recipe.data))]
     total = 22 + sum(size + 76 + 2 * len(name) for name, size in sizes)
@@ -237,7 +237,7 @@ def read_pyz(raw: bytes, *, policy, remaining_bytes: int) -> PyzRecipe:
     if exceeds_bundle_limit(len(raw), MAX_PYZ_BYTES):
         raise RuntimeLimitError('PYZ artifact exceeds budget')
     try:
-        count = bounded_directory(raw, policy, max_entries=MAX_ENTRIES)
+        count = preflight_zip_directory(raw, policy, max_entries=MAX_ENTRIES)
     except ValueError as exc:
         raise RuntimeDataError('invalid PYZ directory boundary') from exc
     try:
@@ -267,7 +267,7 @@ def read_pyz(raw: bytes, *, policy, remaining_bytes: int) -> PyzRecipe:
             expected = {e.path: e.size for e in recipe.entries}
             expected[RECIPE_PATH] = len(recipe.data)
             _require({i.filename: i.file_size for i in infos} == expected, 'PYZ inventory/size mismatch')
-            canonical = materialize(recipe, lambda name, size: archive.read(name))
+            canonical = build_pyz_bytes(recipe, lambda name, size: archive.read(name))
             _require(canonical == raw, 'noncanonical or changed PYZ archive')
             return recipe
     except (BadZipFile, KeyError, UnicodeError, OSError, NotImplementedError) as exc:

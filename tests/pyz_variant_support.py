@@ -18,7 +18,7 @@ def variant(requirement):
     payloads['patchharbor/api.py'] = b'raise AssertionError("data reader executed described API")\n'
     recipe, identity = pyz.create_recipe(payloads, version=__version__, requires_python=requirement)
     payloads[pyz.IDENTITY_PATH] = identity
-    return pyz.materialize(recipe, lambda name, size: payloads[name])
+    return pyz.build_pyz_bytes(recipe, lambda name, size: payloads[name])
 
 
 def rewrite(raw, *, payload_changes=None, recipe_changes=None, identity_bytes=None):

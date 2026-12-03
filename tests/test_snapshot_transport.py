@@ -22,7 +22,7 @@ def test_built_artifact_public_transport_without_git_shell_network_or_checkout(
         built_result_source,prepared_result_producer,tmp_path,monkeypatch,route):
     case=produce_case(tmp_path,monkeypatch)
     recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.materialize(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
     runtime=tmp_path/recipe.pyz_name;runtime.write_bytes(raw)
     outside=tmp_path/'python-only';outside.mkdir()
     reference=outside/'reference.zip';shutil.copyfile(case.result,reference)
@@ -105,7 +105,7 @@ def test_guarded_host_execute_runs_from_actual_built_artifact(
     reference=api.bundle(repo).path
     recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
     runtime=tmp_path/recipe.pyz_name
-    raw=pyz.materialize(recipe,lambda name,size:(built_result_source/name).read_bytes());runtime.write_bytes(raw)
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes());runtime.write_bytes(raw)
     contents=tmp_path/'contents';contents.mkdir()
     entrypoint=native_value('run.sh','run.ps1')
     body=native_script("printf 'artifact' > executed", "[IO.File]::WriteAllText('executed','artifact')")

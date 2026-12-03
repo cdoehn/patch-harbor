@@ -145,7 +145,7 @@ def test_real_built_producer_uses_only_own_resources_for_pack_from_readonly_runt
     from tests.runtime_permissions import readonly_tree
     installed = tmp_path/'installed'; shutil.copytree(built_result_source, installed)
     recipe = pyz.parse_recipe((installed/pyz.RECIPE_PATH).read_bytes())
-    archive = pyz.materialize(recipe, lambda name, size: (installed/name).read_bytes())
+    archive = pyz.build_pyz_bytes(recipe, lambda name, size: (installed/name).read_bytes())
     path = installed/recipe.pyz_name; path.write_bytes(archive)
     runtime = installed if kind == 'directory' else path
     outside = tmp_path/'outside'; outside.mkdir()

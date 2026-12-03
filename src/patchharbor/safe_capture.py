@@ -19,7 +19,7 @@ from patchharbor.safe_export_types import SafeExportError, SafeExportErrorCode
 from patchharbor.safe_git_patch import literal_patch
 
 
-def safe_repository(path: Path) -> RepositoryPath:
+def resolve_safe_export_repository(path: Path) -> RepositoryPath:
     # Resolve without object access first: partial clones must not lazily fetch.
     root = Path(run_git_bytes('-C', str(path), 'rev-parse', '--show-toplevel').decode().strip())
     partial = run_git_bytes('config', '--get-regexp', r'^(extensions\.partialclone|remote\..*\.promisor)$',
@@ -68,7 +68,7 @@ def require_unconverted(repository: RepositoryPath):
                                           'safe capture refuses potentially normalized CRLF bytes')
 
 
-def safe_snapshot(repository: RepositoryPath):
+def capture_consistent_safe_snapshot(repository: RepositoryPath):
     require_unconverted(repository)
     before = capture_repository_snapshot(repository, read_only=True)
     require_unconverted(repository)
@@ -79,7 +79,7 @@ def safe_snapshot(repository: RepositoryPath):
 
 
 def capture_safe_reference(repository, repo_id):
-    before = safe_snapshot(repository)
+    before = capture_consistent_safe_snapshot(repository)
     context = repository_context_from_snapshot(repository, repo_id, before)
     base = capture_base_bundle_entries(repository, before.base_commit)
     index = _parse_index(run_git_bytes('ls-files', '--stage', '-z', cwd=repository.value), before.base_commit.object_format)
@@ -105,6 +105,6 @@ def capture_safe_reference(repository, repo_id):
         staged_patch=literal_patch(base_tree, index_tree, algorithm=algorithm),
         unstaged_patch=literal_patch(index_tree, worktree, algorithm=algorithm),
         untracked_entries=((r.path, r.mode, r.content) for r in before.state.untracked))
-    if safe_snapshot(repository) != before:
+    if capture_consistent_safe_snapshot(repository) != before:
         raise SafeExportError(SafeExportErrorCode.STALE, 'source changed during safe capture')
     return CapturedReferenceBundle(before, context, snapshot)

@@ -432,7 +432,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
         assert not any(name.startswith("scripts/") for name in portable.namelist())
     with zipfile.ZipFile(wheels[0]) as transport:
         assert transport.read(runtime_pyz.RECIPE_PATH) == pyz_recipe.data
-        assert runtime_pyz.materialize(pyz_recipe, lambda name,size:transport.read(name)) == pyz_raw
+        assert runtime_pyz.build_pyz_bytes(pyz_recipe, lambda name,size:transport.read(name)) == pyz_raw
 
     wheel_metadata_contract: tuple[
         tuple[tuple[str, tuple[str, ...]], ...],

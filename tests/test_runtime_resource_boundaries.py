@@ -53,7 +53,7 @@ def test_parent_directory_replaced_during_resource_read_is_rejected(tmp_path,mon
 def test_invalid_json_never_reaches_payload_reads(tmp_path,monkeypatch,raw):
     provider, source, _, _=provider_for(monkeypatch,tmp_path)
     (source.root/pyz.RECIPE_PATH).write_bytes(raw)
-    monkeypatch.setattr(provider_module,'materialize',lambda *a,**k:pytest.fail('invalid recipe read payload'))
+    monkeypatch.setattr(provider_module,'build_pyz_bytes',lambda *a,**k:pytest.fail('invalid recipe read payload'))
     assert provider.capture().reason=='resources_invalid'
 
 
@@ -70,7 +70,7 @@ def test_unavailable_capture_is_pinned_per_request(tmp_path,monkeypatch):
 def test_constructed_recipe_cannot_bypass_validated_bytes(field,value):
     recipe, _, _=prepared()
     def forbidden(*args):pytest.fail('forged recipe read a resource')
-    with pytest.raises(pyz.RuntimeDataError):pyz.materialize(replace(recipe,**{field:value}),forbidden)
+    with pytest.raises(pyz.RuntimeDataError):pyz.build_pyz_bytes(replace(recipe,**{field:value}),forbidden)
 
 
 @pytest.mark.parametrize("data,limit", [(b"", 0), (b"abc", 3), (b"abc", 2)])

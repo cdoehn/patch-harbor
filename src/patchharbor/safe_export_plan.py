@@ -18,7 +18,7 @@ from patchharbor.repository_state import repository_context_from_snapshot
 from patchharbor.result_bundle import _registered_identity
 from patchharbor.resource_policy import ReferenceSnapshotLimitError
 from patchharbor.runtime_profile import RuntimeLimitError
-from patchharbor.safe_capture import safe_repository, safe_snapshot
+from patchharbor.safe_capture import resolve_safe_export_repository, capture_consistent_safe_snapshot
 from patchharbor.safe_export_paths import BoundDirectory
 from patchharbor.safe_export_types import SafeExportError, SafeExportErrorCode, SafeExportPlan, require_host
 from patchharbor.user_paths import registration_user_paths
@@ -83,7 +83,7 @@ def inspect_source(path: Path) -> PreparedSource:
         raise SafeExportError(SafeExportErrorCode.REPOSITORY, 'an existing repository registry is required')
     registry_digest = file_digest(paths.registry_path)
     registry = load_registry(paths)
-    repository = safe_repository(path)
+    repository = resolve_safe_export_repository(path)
     repo_id = _registered_identity(registry, repository)
     configuration_paths = configuration_paths_for_id(repo_id, registry)
     if not configuration_paths.configuration_path.is_file():
@@ -93,7 +93,7 @@ def inspect_source(path: Path) -> PreparedSource:
     facts = source_facts(repository, paths, repo_id, configuration_paths)
     if facts[:2] != (registry_digest, configuration_digest):
         raise SafeExportError(SafeExportErrorCode.STALE, 'configuration changed while preparing safe observation')
-    snapshot = safe_snapshot(repository)
+    snapshot = capture_consistent_safe_snapshot(repository)
     if source_facts(repository, paths, repo_id, configuration_paths) != facts:
         raise SafeExportError(SafeExportErrorCode.STALE, 'source metadata changed during safe observation')
     context = repository_context_from_snapshot(repository, repo_id, snapshot)

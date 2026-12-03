@@ -17,7 +17,7 @@ from tests.pack_support import request_files
 @pytest.mark.packaging
 def test_real_pyz_start_and_pack_record_environment_size_and_memory(built_result_source, request_files, tmp_path):
     recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.materialize(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
     archive=tmp_path/recipe.pyz_name;archive.write_bytes(raw)
     contents,reference,output=request_files
     payload=bytes(range(256))*4096

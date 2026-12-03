@@ -12,7 +12,7 @@ from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, MAX_RESULT_FILE
 from patchharbor.reference_reader import capture_reference_payloads
 from patchharbor.runtime_profile import RuntimeLimitError
 from patchharbor.snapshot_budget import SnapshotBudget
-from patchharbor.snapshot_delta import apply_patch, file_value, layer
+from patchharbor.snapshot_delta import apply_patch, build_snapshot_file, build_snapshot_layer
 from patchharbor.snapshot_types import ReferenceSnapshot, ReferenceSnapshotError, SnapshotErrorCode, SnapshotRuntime
 from patchharbor.zip_payloads import ZipResourceLimitError
 from patchharbor.platform.filesystem import FileReadLimitExceeded
@@ -47,15 +47,15 @@ def read_reference_snapshot(path: Path, *, expected_sha256: str | None = None,
     untracked_files = {}
     for name, mode, _oid in facts.base_entries:
         raw = payloads['base/' + name]
-        budget.take(len(raw))
-        base_files[name] = file_value(name, mode, raw, algorithm)
+        budget.reserve_bytes(len(raw))
+        base_files[name] = build_snapshot_file(name, mode, raw, algorithm)
     for item in manifest['untracked_entries']:
         name = item['path']
         raw = payloads['untracked/' + name]
-        budget.take(len(raw))
-        untracked_files[name] = file_value(name, item['mode'], raw, algorithm)
-    base = layer('base', base_files)
-    untracked = layer('untracked', untracked_files)
+        budget.reserve_bytes(len(raw))
+        untracked_files[name] = build_snapshot_file(name, item['mode'], raw, algorithm)
+    base = build_snapshot_layer('base', base_files)
+    untracked = build_snapshot_layer('untracked', untracked_files)
     try:
         index = apply_patch(base, payloads['changes/staged.patch'], 'index', algorithm, budget)
         worktree = apply_patch(index, payloads['changes/unstaged.patch'], 'worktree', algorithm, budget)
@@ -67,7 +67,7 @@ def read_reference_snapshot(path: Path, *, expected_sha256: str | None = None,
         raise ReferenceSnapshotError(SnapshotErrorCode.PATH_COLLISION, 'untracked file collides with a tracked path')
     if exceeds_bundle_limit(len(worktree.files) + len(untracked.files), MAX_RESULT_FILES):
         raise ReferenceSnapshotError(SnapshotErrorCode.RESOURCE_LIMIT, 'too many effective snapshot files')
-    effective = layer('effective', {**worktree.files, **untracked.files})
+    effective = build_snapshot_layer('effective', {**worktree.files, **untracked.files})
     runtime = facts.runtime
     if runtime is None:
         raise RuntimeError('validated reference lacks runtime facts')
