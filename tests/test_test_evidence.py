@@ -205,8 +205,8 @@ def test_check_without_persisted_report_still_rejects_missing_results(tmp_path):
 
 def test_crashed_worker_without_output_still_has_a_rejected_completion():
     from types import SimpleNamespace
-    from tools.test_evidence import Capture
-    capture = object.__new__(Capture)
+    from tools.test_evidence import TestEvidenceCollector
+    capture = object.__new__(TestEvidenceCollector)
     capture.document = {"errors": [], "finished": {}}
     node = SimpleNamespace(gateway=SimpleNamespace(id="gw0"))
     capture.pytest_testnodedown(node, "worker terminated")

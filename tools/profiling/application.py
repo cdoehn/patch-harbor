@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from tools.profiling.capture import run
-from tools.profiling.common import count, encoded, positive, positive_integer
+from tools.profiling.common import count, encode_json, positive, positive_integer
 from tools.profiling.budgets import requested_limits
 from tools.profiling.reporting import compare_runs, report_run
 from tools.test_policy import PROJECT_ROOT
@@ -58,8 +58,8 @@ def main(argv=None):
             result, code = run(args)
         else:
             result, code = (report_run(args) if args.command == 'report' else compare_runs(args)), 0
-        print(encoded(result) if args.command == 'run' else render_profile(result, args.format))
+        print(encode_json(result) if args.command == 'run' else render_profile(result, args.format))
         return code
     except (OSError, ValueError, sqlite3.Error) as exc:
-        print(encoded({'status': 'error', 'error': str(exc)}))
+        print(encode_json({'status': 'error', 'error': str(exc)}))
         return 2

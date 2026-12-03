@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from tools.profiling.common import encoded
+from tools.profiling.common import encode_json
 from tools.test_policy import PROJECT_ROOT
 
 RULE_VERSION = 1
@@ -22,7 +22,7 @@ def source_kind(filename):
 def derive_findings(connection, measurement, mode):
     observations = []
     def add(rule, nodeid, phase, worker, evidence, limitation):
-        observations.append((measurement, nodeid, phase, worker, encoded({
+        observations.append((measurement, nodeid, phase, worker, encode_json({
             'rule': rule, 'rule_version': RULE_VERSION, 'mode': mode,
             'measurement_id': measurement, 'evidence': evidence,
             'interpretation': 'candidate for investigation', 'limitation': limitation})))

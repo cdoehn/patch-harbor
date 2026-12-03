@@ -56,7 +56,7 @@ def pytest_configure(config):
     if config.getoption("--ph-reference") and not config.getoption("--ph-report"):
         raise pytest.UsageError("--ph-reference requires --ph-report")
     if config.getoption("--ph-report") or config.getoption("--ph-check"):
-        capture = Capture(config)
+        capture = TestEvidenceCollector(config)
         config.pluginmanager.register(capture, "patchharbor-development-capture")
         install_timing(config, capture.document)
 
@@ -95,7 +95,7 @@ def proof_identity(item) -> dict[str, str] | None:
     return {'id': identity, 'variant': variant}
 
 
-class Capture:
+class TestEvidenceCollector:
     def __init__(self, config):
         self.config = config
         self.worker = hasattr(config, "workerinput")

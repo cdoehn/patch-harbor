@@ -1,7 +1,7 @@
 """Validate locally produced phase collector records before one-controller import."""
 import json
 
-from tools.profiling.common import encoded
+from tools.profiling.common import encode_json
 from tools.profiling.coverage import collector_coverage
 from tools.profiling.profiles import validate_function
 from tools.profiling.budgets import default_limits, require_budget
@@ -41,7 +41,7 @@ def import_python(connection, measurement, directory, mode, *, max_bytes=None, l
                 raise ValueError('Python collector coverage differs from observed phases')
             observed.add(identity)
         prefix = (measurement, row['nodeid'], row['phase'], row['worker'])
-        connection.execute('INSERT INTO processes VALUES(?,?,?,?,?)', (*prefix, encoded({k:v for k,v in row.items() if k not in ('functions','memory')})))
+        connection.execute('INSERT INTO processes VALUES(?,?,?,?,?)', (*prefix, encode_json({k:v for k,v in row.items() if k not in ('functions','memory')})))
         if mode == 'cprofile':
             functions = row.get('functions')
             if not isinstance(functions, list):
@@ -51,14 +51,14 @@ def import_python(connection, measurement, directory, mode, *, max_bytes=None, l
                 validate_function(function, max_callers=limits.callers)
                 imported += 1 + len(function.get('callers', []))
                 require_budget('normalized profile rows', imported, limits.profile_rows)
-                connection.execute('INSERT INTO python_functions VALUES(?,?,?,?,?)', (*prefix, encoded(dict({k:v for k,v in function.items() if k!='callers'}, coverage=row['coverage']))))
+                connection.execute('INSERT INTO python_functions VALUES(?,?,?,?,?)', (*prefix, encode_json(dict({k:v for k,v in function.items() if k!='callers'}, coverage=row['coverage']))))
                 for caller in function['callers']:
-                    connection.execute('INSERT INTO python_callers VALUES(?,?,?,?,?)', (*prefix, encoded(dict(callee={k:function[k] for k in ('file','line','function')},caller=caller,coverage=row['coverage']))))
+                    connection.execute('INSERT INTO python_callers VALUES(?,?,?,?,?)', (*prefix, encode_json(dict(callee={k:function[k] for k in ('file','line','function')},caller=caller,coverage=row['coverage']))))
         elif mode == 'memory':
             memory = row.get('memory')
             if not isinstance(memory, dict) or any(type(memory.get(k)) is not int for k in ('before','current','peak','net_bytes')):
                 raise ValueError('invalid memory observation')
-            connection.execute('INSERT INTO memory_observations VALUES(?,?,?,?,?)', (*prefix, encoded(memory)))
+            connection.execute('INSERT INTO memory_observations VALUES(?,?,?,?,?)', (*prefix, encode_json(memory)))
     if not records or observed != expected:
         raise ValueError('Python collector coverage differs from observed phases or records are missing')
     return {'records': records, 'normalized_rows': imported,

@@ -3,13 +3,13 @@ import ast
 from pathlib import Path
 import subprocess
 
-from scripts.release_artifacts import names, require
+from scripts.release_artifacts import release_asset_names, require
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def source_checkout(version, commit, *, root=ROOT):
-    names(version)
+def validate_release_checkout(version, commit, *, root=ROOT):
+    release_asset_names(version)
     require(len(commit)==40 and all(c in '0123456789abcdef' for c in commit),'full commit required')
     def git(*arguments):
         return subprocess.check_output(['git','--no-optional-locks',*arguments],cwd=root,text=True).strip()

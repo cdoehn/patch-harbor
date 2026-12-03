@@ -5,7 +5,7 @@ import platform
 import shutil
 import subprocess
 
-from tools.profiling.common import encoded
+from tools.profiling.common import encode_json
 from tools.profiling.budgets import default_limits, require_budget
 from tools.profiling.trace_parser import parse_trace
 from tools.profiling.trace_model import PhaseIndex
@@ -72,10 +72,10 @@ def import_trace(connection, measurement, directory, *, max_bytes, limits=None):
                     attribution='observed interval' if phase else 'unassigned',
                     scope='syscall elapsed time, may overlap across processes; not CPU time')
         connection.execute('INSERT INTO syscalls VALUES(?,?,?,?,?)',
-                           (measurement, nodeid, phase, worker, encoded(data)))
+                           (measurement, nodeid, phase, worker, encode_json(data)))
     for event in process_events:
         connection.execute('INSERT INTO processes VALUES(?,?,?,?,?)',
-                           (measurement, None, None, None, encoded(event)))
+                           (measurement, None, None, None, encode_json(event)))
     return {'events': count, 'process_files': len(files), 'groups': len(groups),
             'unassigned_groups': sum(key[3] is None for key in groups),
             'scope': 'Only a unique instrumented thread interval is assigned; other activity stays unassigned.'}

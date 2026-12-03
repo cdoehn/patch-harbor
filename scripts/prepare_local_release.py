@@ -13,14 +13,14 @@ if not __package__:
     sys.path.insert(0,str(ROOT))
 
 from scripts.build_release import build_release
-from scripts.release_source import source_checkout
-from scripts.release_artifacts import names, require, verify_distributions, write_manifest
+from scripts.release_source import validate_release_checkout
+from scripts.release_artifacts import release_asset_names, require, verify_distributions, write_manifest
 
 
 
 
 def prepare(version, commit, output, workspace):
-    source_checkout(version,commit)
+    validate_release_checkout(version,commit)
     output, workspace = output.absolute(), workspace.absolute()
     require(output != workspace and output not in workspace.parents and workspace not in output.parents,
             'asset and evidence directories must be separate')
@@ -31,11 +31,11 @@ def prepare(version, commit, output, workspace):
     pyz_sha = proofs['pyz']['runtime']['sha256']
     for kind in ('clean','dirty'):
         done = subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/examples/verify_release_runtime.py'),
-            '--runtime',str(output/names(version)[0]),'--sha256',pyz_sha,
+            '--runtime',str(output/release_asset_names(version)[0]),'--sha256',pyz_sha,
             '--fixture-root',str(workspace/kind),'--case',kind],check=True,capture_output=True,text=True,timeout=600)
         (workspace/(kind+'-proof.json')).write_text(done.stdout,encoding='utf-8')
     manifest = write_manifest(output,version,commit,proofs['pyz'])
-    source_checkout(version,commit)
+    validate_release_checkout(version,commit)
     receipt = {'version':version,'commit':commit,'runtime':manifest['runtime'],
                'manifest_sha256':sha256((output/'runtime-manifest.json').read_bytes()).hexdigest(),
                'distribution_proofs':proofs,'scope':'local candidate only',

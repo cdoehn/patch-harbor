@@ -25,7 +25,7 @@ def distribution_names(version):
             f'patchharbor-{version}.tar.gz')
 
 
-def names(version):
+def release_asset_names(version):
     require(isinstance(version, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version),
             'release requires an explicit stable package version')
     return (*distribution_names(version), 'runtime-manifest.json', 'SHA256SUMS')
@@ -130,7 +130,7 @@ def verify_distributions(directory: Path, version: str, workspace: Path) -> dict
 
 def write_manifest(directory: Path, version: str, commit: str, proof: dict) -> dict:
     require(re.fullmatch(r'[0-9a-f]{40}',commit), 'full source commit required')
-    required=names(version)
+    required=release_asset_names(version)
     runtime=proof['runtime']
     require(runtime['distribution_version']==version, 'runtime version mismatch')
     raw=(directory/required[0]).read_bytes()
@@ -149,7 +149,7 @@ def write_manifest(directory: Path, version: str, commit: str, proof: dict) -> d
 
 
 def verify_assets(directory: Path, version: str, commit: str) -> dict:
-    required=names(version)
+    required=release_asset_names(version)
     require(re.fullmatch(r'[0-9a-f]{40}',commit), 'full source commit required')
     require({p.name for p in directory.iterdir()}==set(required), 'release asset set incomplete or unexpected')
     require(all((directory/n).is_file() and not (directory/n).is_symlink() for n in required),'nonregular asset')

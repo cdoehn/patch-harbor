@@ -13,7 +13,7 @@ def utc():
     return datetime.now(timezone.utc).isoformat()
 
 
-def encoded(value):
+def encode_json(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
 
 

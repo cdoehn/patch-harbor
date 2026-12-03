@@ -14,7 +14,7 @@ import subprocess
 import time
 import uuid
 
-from tools.profiling.common import encoded, local_path, utc
+from tools.profiling.common import encode_json, local_path, utc
 from tools.profiling.budgets import default_limits, exceeded, require_budget
 from tools.profiling.storage import database, store_report
 from tools.test_policy import PROJECT_ROOT, process_exit_code
@@ -51,7 +51,7 @@ def selection_facts(selection):
                     files[str(candidate)] = hashlib.sha256(candidate.read_bytes()).hexdigest()
             if parent == PROJECT_ROOT or parent.parent == parent:
                 break
-    return {'files': files, 'sha256': hashlib.sha256(encoded(files).encode()).hexdigest()}
+    return {'files': files, 'sha256': hashlib.sha256(encode_json(files).encode()).hexdigest()}
 
 
 def provenance(selection, options):
@@ -160,7 +160,7 @@ def capture(connection, run_id, mode, iteration, warmup, directory, metadata, ar
     if mode in ('cprofile', 'memory', 'strace'):
         command.extend(['-p', 'tools.profiling.collector'])
         environment.update(PH_PROFILE_MODE=mode, PH_PROFILE_DIRECTORY=str(output), PH_PROFILE_MEASUREMENT=identity,
-                           PH_PROFILE_LIMITS=encoded(asdict(args.limits)))
+                           PH_PROFILE_LIMITS=encode_json(asdict(args.limits)))
     trace_info = None
     unavailable = None
     if mode == 'strace':
@@ -220,7 +220,7 @@ def capture(connection, run_id, mode, iteration, warmup, directory, metadata, ar
                     (identity, path.relative_to(directory.parent.parent).as_posix(), path.name,
                      digest.hexdigest(), path.stat().st_size, status))
         connection.execute('UPDATE measurements SET status=?,test_exit_code=?,elapsed_s=?,details=? WHERE id=?',
-                           (status, test_exit, elapsed, encoded(details), identity))
+                           (status, test_exit, elapsed, encode_json(details), identity))
         if status == 'complete' and not warmup:
             from tools.profiling.findings import derive_findings
             derive_findings(connection, identity, mode)
@@ -247,7 +247,7 @@ def run(args):
         directory = local_path(path.parent / 'runs' / identity)
         directory.mkdir(parents=True, mode=0o700, exist_ok=False)
         with connection:
-            connection.execute('INSERT INTO runs VALUES(?,?,?,?,?)', (identity, utc(), None, 'running', encoded(metadata)))
+            connection.execute('INSERT INTO runs VALUES(?,?,?,?,?)', (identity, utc(), None, 'running', encode_json(metadata)))
         exit_code, status = 0, 'complete'
         try:
             for mode in modes:
@@ -270,6 +270,6 @@ def run(args):
             exit_code, status = exit_code or 2, 'partial'
         with connection:
             connection.execute('UPDATE runs SET ended=?,status=?,metadata=? WHERE id=?',
-                               (utc(), status, encoded(metadata), identity))
+                               (utc(), status, encode_json(metadata), identity))
     return {'run_id': identity, 'database': str(path), 'status': status,
             'exit_code': exit_code or (0 if status == 'complete' else 2)}, exit_code or (0 if status == 'complete' else 2)

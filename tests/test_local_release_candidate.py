@@ -13,7 +13,7 @@ def test_invalid_candidate_identity_stops_before_processes_and_writes(tmp_path, 
 
 
 def test_failed_candidate_build_preserves_evidence_without_success_receipt(tmp_path, monkeypatch):
-    monkeypatch.setattr(candidate,'source_checkout',lambda *a:None)
+    monkeypatch.setattr(candidate,'validate_release_checkout',lambda *a:None)
     def failed(output):
         (output/'incomplete.txt').write_bytes(b'partial build')
         raise RuntimeError('build failed')
@@ -25,7 +25,7 @@ def test_failed_candidate_build_preserves_evidence_without_success_receipt(tmp_p
 
 
 def test_existing_assets_are_never_rebuilt_or_overwritten(tmp_path, monkeypatch):
-    monkeypatch.setattr(candidate,'source_checkout',lambda *a:None)
+    monkeypatch.setattr(candidate,'validate_release_checkout',lambda *a:None)
     monkeypatch.setattr(candidate,'build_release',lambda *a:pytest.fail('existing candidate rebuilt'))
     assets=tmp_path/'assets';assets.mkdir();(assets/'keep').write_bytes(b'original')
     with pytest.raises(FileExistsError):

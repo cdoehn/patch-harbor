@@ -5,7 +5,7 @@ from contextlib import contextmanager
 import os
 import sqlite3
 
-from tools.profiling.common import encoded, local_path
+from tools.profiling.common import encode_json, local_path
 from tools.timing_model import case_timings, read_telemetry
 
 APPLICATION_ID = 0x50485032
@@ -83,11 +83,11 @@ def store_report(connection, measurement, report, expected_binding):
         summaries.append(telemetry['controller'])
     for summary in summaries:
         connection.execute('INSERT INTO processes VALUES(?,?,?,?,?)',
-            (measurement, None, None, summary['worker'], encoded(summary)))
+            (measurement, None, None, summary['worker'], encode_json(summary)))
         for fixture in summary['fixtures']:
             connection.execute('INSERT INTO fixtures VALUES(?,?,?,?,?)',
-                (measurement, None, 'setup', summary['worker'], encoded(fixture)))
+                (measurement, None, 'setup', summary['worker'], encode_json(fixture)))
             for nodeid in fixture['consumers']:
                 connection.execute('INSERT INTO fixture_uses VALUES(?,?,?,?,?)',
-                    (measurement, nodeid, 'setup', summary['worker'], encoded({'fixture_id': fixture['id']})))
+                    (measurement, nodeid, 'setup', summary['worker'], encode_json({'fixture_id': fixture['id']})))
     return telemetry['status']

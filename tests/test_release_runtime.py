@@ -14,7 +14,7 @@ COMMIT='a'*40
 def candidate(tmp_path,monkeypatch):
     version='2.7.3'
     root=tmp_path/'assets';root.mkdir()
-    required=assets.names(version)
+    required=assets.release_asset_names(version)
     for n in required[:3]:(root/n).write_bytes(('synthetic '+n).encode())
     raw=(root/required[0]).read_bytes()
     proof={'runtime':{'distribution_version':version,'size':len(raw),'sha256':sha256(raw).hexdigest(),
@@ -42,9 +42,9 @@ def test_future_version_has_exact_complete_asset_contract(candidate):
 @pytest.mark.parametrize('fault',['missing','unexpected','hash','commit','version','tag','size','capability','host','self_checksum'])
 def test_incomplete_or_conflicting_assets_are_rejected(candidate,fault):
     c=candidate;p=c.root/'runtime-manifest.json';doc=json.loads(p.read_bytes())
-    if fault=='missing':(c.root/assets.names(c.version)[0]).unlink()
+    if fault=='missing':(c.root/assets.release_asset_names(c.version)[0]).unlink()
     elif fault=='unexpected':(c.root/'private.log').write_bytes(b'do not release')
-    elif fault=='hash':(c.root/assets.names(c.version)[0]).write_bytes(b'changed')
+    elif fault=='hash':(c.root/assets.release_asset_names(c.version)[0]).write_bytes(b'changed')
     elif fault in ('commit','version','tag'):doc[{'commit':'source_commit'}.get(fault,fault)]='wrong'
     elif fault=='size':doc['runtime']['size']=True
     elif fault=='capability':doc['integration_capabilities']['snapshot_contract_version']=True
@@ -57,7 +57,7 @@ def test_incomplete_or_conflicting_assets_are_rejected(candidate,fault):
 @pytest.mark.parametrize('value',['1.8','v1.8.0','../1.8.0','1.8.0\n','1.8.0;run',None,
                                  '2.0.0.dev0','2.0.0.dev17','2.0.0rc1'])
 def test_release_version_cannot_select_paths_or_commands(value):
-    with pytest.raises(ValueError):assets.names(value)
+    with pytest.raises(ValueError):assets.release_asset_names(value)
 
 
 @pytest.mark.parametrize('value',['../2.0.0.dev0','2.0.0.dev0/other','2.0.0.dev0\n',
@@ -89,13 +89,13 @@ def test_exact_commit_ci_and_every_lane_required(monkeypatch):
     jobs=[{'name':n,'head_sha':COMMIT,'status':'completed','conclusion':'success'} for n in release.ci.JOBS]
     monkeypatch.setattr(release.ci,'pages',lambda *a:deepcopy(jobs))
     monkeypatch.setattr(release,'github',lambda route: {'id':1} if 'workflows/' in route else deepcopy(good))
-    assert release.accepted_run(COMMIT,123)==good
+    assert release.require_accepted_run(COMMIT,123)==good
     for key,value in [('head_sha','b'*40),('conclusion','failure'),('status','in_progress'),('event','push')]:
         old=good[key];good[key]=value
-        with pytest.raises(ValueError):release.accepted_run(COMMIT,123)
+        with pytest.raises(ValueError):release.require_accepted_run(COMMIT,123)
         good[key]=old
     jobs.pop()
-    with pytest.raises(ValueError):release.accepted_run(COMMIT,123)
+    with pytest.raises(ValueError):release.require_accepted_run(COMMIT,123)
 
 
 @pytest.mark.parametrize('existing',[None,COMMIT,'b'*40])
@@ -115,13 +115,13 @@ def test_tag_check_is_readonly_and_never_overwrites_conflicting_ref(monkeypatch,
 @pytest.mark.parametrize('fault',['red_ci','missing_asset','changed_preparation'])
 def test_publication_stops_before_tag_or_draft_when_gates_fail(candidate,monkeypatch,fault):
     c=candidate;calls=[]
-    monkeypatch.setattr(release,'checkout',lambda *a:None)
+    monkeypatch.setattr(release,'validate_published_release_checkout',lambda *a:None)
     def accepted(*a):
         if fault=='red_ci':raise ValueError('CI failed')
         return {'html_url':'https://example.invalid/acceptance'}
-    monkeypatch.setattr(release,'accepted_run',accepted)
+    monkeypatch.setattr(release,'require_accepted_run',accepted)
     monkeypatch.setattr(release,'github',lambda *a,**k:calls.append((a,k)))
-    if fault=='missing_asset':(c.root/assets.names(c.version)[0]).unlink()
+    if fault=='missing_asset':(c.root/assets.release_asset_names(c.version)[0]).unlink()
     if fault=='changed_preparation':(c.work/'prepared.json').write_text('{}')
     with pytest.raises((ValueError,KeyError)):
         release.publish(c.version,COMMIT,123,c.root,c.work)
@@ -131,10 +131,10 @@ def test_publication_stops_before_tag_or_draft_when_gates_fail(candidate,monkeyp
 @pytest.mark.parametrize('bad_download',[False,True])
 def test_draft_upload_download_publish_and_redownload(candidate,monkeypatch,bad_download):
     c=candidate;calls=[];state={'tag':{'object':{'type':'commit','sha':COMMIT}},'release':None};downloads=[]
-    monkeypatch.setattr(release,'checkout',lambda *a:None)
-    monkeypatch.setattr(release,'accepted_run',lambda *a:{'html_url':'https://example.invalid/acceptance','run_attempt':1})
+    monkeypatch.setattr(release,'validate_published_release_checkout',lambda *a:None)
+    monkeypatch.setattr(release,'require_accepted_run',lambda *a:{'html_url':'https://example.invalid/acceptance','run_attempt':1})
     monkeypatch.setattr(release.ci,'run',lambda *a,**kw:{'status':'success','artifacts':[
-        {'build':{'version':c.version,'artifacts':[{'name':assets.names(c.version)[0],
+        {'build':{'version':c.version,'artifacts':[{'name':assets.release_asset_names(c.version)[0],
         'sha256':c.manifest['runtime']['sha256']}]}}]})
     def github(route,**kw):
         calls.append((route,kw.get('method','GET')))
@@ -186,8 +186,8 @@ def test_ci_canonical_bytes_must_equal_prepared_candidate(fault):
 
 def test_publication_requires_existing_tag_before_any_write(candidate,monkeypatch):
     c=candidate;calls=[]
-    monkeypatch.setattr(release,'checkout',lambda *a:None)
-    monkeypatch.setattr(release,'accepted_run',lambda *a:{'run_attempt':1})
+    monkeypatch.setattr(release,'validate_published_release_checkout',lambda *a:None)
+    monkeypatch.setattr(release,'require_accepted_run',lambda *a:{'run_attempt':1})
     monkeypatch.setattr(release.ci,'run',lambda *a,**kw:{'status':'success','artifacts':[]})
     def github(route,**kw):
         calls.append(kw.get('method','GET'))
@@ -199,12 +199,12 @@ def test_publication_requires_existing_tag_before_any_write(candidate,monkeypatc
 
 def test_prepare_builds_and_checks_without_ci_or_tag(candidate,monkeypatch,tmp_path):
     c=candidate;calls=[];output=tmp_path/'prepared-assets'
-    monkeypatch.setattr(release,'checkout',lambda *a:calls.append('checkout'))
+    monkeypatch.setattr(release,'validate_published_release_checkout',lambda *a:calls.append('checkout'))
     monkeypatch.setattr(release,'check_tag',lambda *a:None)
-    monkeypatch.setattr(release,'accepted_run',lambda *a:pytest.fail('CI before candidate'))
+    monkeypatch.setattr(release,'require_accepted_run',lambda *a:pytest.fail('CI before candidate'))
     def build(out):
         import shutil
-        for name in assets.names(c.version)[:3]:shutil.copy2(c.root/name,out/name)
+        for name in assets.release_asset_names(c.version)[:3]:shutil.copy2(c.root/name,out/name)
         calls.append('build')
     proof={'runtime':{'sha256':c.manifest['runtime']['sha256']}}
     monkeypatch.setattr(release,'build_release',build)
