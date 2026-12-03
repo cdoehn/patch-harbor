@@ -18,7 +18,7 @@ from tests.execute_support import repository, package
 
 
 @pytest.mark.parametrize("route", ["bundle", "execute", "dry_run", "failure", "watcher"])
-def test_all_result_routes_embed_same_producer_runtime(repository, artifact, monkeypatch, route):
+def test_all_reference_routes_embed_same_producer_runtime(repository, artifact, monkeypatch, route):
     root, exchange = repository
     calls = []
     def capture(self):

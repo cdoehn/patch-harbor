@@ -53,7 +53,7 @@ def test_shared_exchange_never_selects_other_repository(tmp_path, monkeypatch):
     assert 'mismatch' in next(r for r in result['artifacts'] if r['path'] == str(ap))['eligibility']
 
 
-def test_native_result_and_log_are_observed_by_full_hash(tmp_path, monkeypatch):
+def test_native_state_bundle_and_log_are_observed_by_full_hash(tmp_path, monkeypatch):
     (root, context), = registered(tmp_path, monkeypatch)
     result_path = api.bundle(root).path
     patch(root, context)
@@ -158,7 +158,7 @@ def test_archived_patch_retains_original_replay_provenance(tmp_path, monkeypatch
     assert row['archived'] and not row['manual_retry_possible']
 
 
-def test_duplicate_result_copy_is_one_source_identity(tmp_path, monkeypatch):
+def test_duplicate_state_bundle_copy_is_one_source_identity(tmp_path, monkeypatch):
     (root, context), = registered(tmp_path, monkeypatch)
     reference = api.bundle(root).path
     (reference.parent / 'copy.bin').write_bytes(reference.read_bytes())

@@ -68,7 +68,7 @@ class UnregisterResult:
 
 @dataclass(frozen=True, slots=True)
 class StateBundleResult:
-    """One published manual bundle plus its unchanged structured run report."""
+    """One published State Bundle plus its unchanged structured run report."""
 
     report: RunReport
 

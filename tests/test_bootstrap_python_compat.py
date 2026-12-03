@@ -14,7 +14,7 @@ import pytest
 from tools import pyz_bootstrap as bootstrap
 from tests.windows_creation_support import assert_private_creation
 from tests.pyz_variant_support import variant
-from tests.pyz_variant_support import result_file
+from tests.pyz_variant_support import write_state_reference
 
 
 @pytest.mark.parametrize('fault', [None, 'change', 'capture_change', 'missing_primitive', 'stat_disagreement'])
@@ -132,7 +132,7 @@ def test_bootstrap_refuses_redirected_input_and_workspace_parents(tmp_path):
     (real / 'input').write_bytes(b'untouched')
     link = tmp_path / 'linked'; link.symlink_to(real, target_is_directory=True)
     with pytest.raises(ValueError): bootstrap._capture(link / 'input', 100)
-    reference, _, _ = result_file(tmp_path, variant('>=3.10'))
+    reference, _, _ = write_state_reference(tmp_path, variant('>=3.10'))
     import hashlib
     assessment = bootstrap.assess(reference, trusted_source_sha256=hashlib.sha256(reference.read_bytes()).hexdigest())
     with pytest.raises(ValueError): bootstrap.prepare(assessment, link / 'private')
@@ -200,7 +200,7 @@ def test_native_bootstrap_rejects_junction_parent_without_pathlib_api(tmp_path, 
 def test_native_bootstrap_prepares_private_inheriting_dacl(tmp_path):
     import hashlib
     from tests.windows_private_support import assert_private_dacl
-    reference, _, _ = result_file(tmp_path, variant('>=3.10'))
+    reference, _, _ = write_state_reference(tmp_path, variant('>=3.10'))
     assessment = bootstrap.assess(reference, trusted_source_sha256=hashlib.sha256(reference.read_bytes()).hexdigest())
     prepared = bootstrap.prepare(assessment, tmp_path / 'private')
     assert_private_dacl(prepared.path.parent, prepared.path, tmp_path)

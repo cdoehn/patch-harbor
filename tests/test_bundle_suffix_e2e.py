@@ -33,7 +33,7 @@ def _configured(tmp_path: Path):
     return repository, environment, exchange, context
 
 
-def _assert_result(path: Path, suffix: str, *, kind: str = "Result") -> dict[str, object]:
+def _assert_reference_bundle(path: Path, suffix: str, *, kind: str = "Result") -> dict[str, object]:
     assert path.is_file()
     assert re.fullmatch(rf"repository_{kind}_Bundle_\d{{6}}_\d{{4}}_[a-f0-9]{{6}}\.zip" + re.escape(suffix), path.name)
     with zipfile.ZipFile(path) as archive:
@@ -70,13 +70,13 @@ def test_bundle_and_clear_use_persisted_suffix_across_processes(tmp_path: Path, 
     assert first.returncode == 0, first.stderr
     first_path = Path(json.loads(first.stdout)["result"]["state_bundle_path"])
     assert first_path.parent == output.resolve()
-    _assert_result(first_path, ".txt", kind="State")
+    _assert_reference_bundle(first_path, ".txt", kind="State")
     cleared = run_cli(repository, "configure", "bundle-suffix", "--clear", environment_overrides=environment)
     assert cleared.returncode == 0, cleared.stderr
     assert "bundle_suffix: \n" in cleared.stdout
     second = run_cli(repository, "bundle", "--json", *arguments, environment_overrides=environment)
     assert second.returncode == 0, second.stderr
-    _assert_result(Path(json.loads(second.stdout)["result"]["state_bundle_path"]), "", kind="State")
+    _assert_reference_bundle(Path(json.loads(second.stdout)["result"]["state_bundle_path"]), "", kind="State")
     assert first_path.exists()  # Never retroactively rename existing bundles.
 
 
@@ -112,7 +112,7 @@ def test_execute_accepts_old_and_suffixed_packages_and_publishes_suffixed_result
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert (repository / "automatic-result.txt").read_text() == "selected"
     result = json.loads(completed.stdout)["result"]
-    _assert_result(Path(result["result_bundle"]["path"]), ".txt")
+    _assert_reference_bundle(Path(result["result_bundle"]["path"]), ".txt")
     assert package.read_bytes() == before
     assert classify_exchange_artifact(package).kind is ExchangeArtifactKind.TASK_BUNDLE
 
@@ -123,7 +123,7 @@ def test_suffix_metadata_does_not_change_state_binding_or_cli_json_schema(tmp_pa
     assert after["output_version"] == 1
     assert after["result"] == before
     bundle = run_cli(repository, "bundle", "--json", environment_overrides=environment)
-    full_context = _assert_result(Path(json.loads(bundle.stdout)["result"]["state_bundle_path"]), ".txt", kind="State")
+    full_context = _assert_reference_bundle(Path(json.loads(bundle.stdout)["result"]["state_bundle_path"]), ".txt", kind="State")
     for key in ("repo_id", "base_commit", "state_fingerprint", "fingerprint_algorithm"):
         assert full_context[key] == before[key]
 
@@ -137,12 +137,12 @@ def test_parameterless_failed_retry_and_successful_replay_remain_intact(tmp_path
     failed = run_cli(repository, "execute", "--json", environment_overrides=environment)
     assert failed.returncode == 23, failed.stdout + failed.stderr
     failed_result = json.loads(failed.stdout)["result"]
-    failed_context = _assert_result(Path(failed_result["result_bundle"]["path"]), ".txt")
+    failed_context = _assert_reference_bundle(Path(failed_result["result_bundle"]["path"]), ".txt")
     assert failed_context["state_fingerprint"] == context["state_fingerprint"]
     ready.touch()
     retried = run_cli(repository, "execute", "--json", environment_overrides=environment)
     assert retried.returncode == 0, retried.stdout + retried.stderr
-    _assert_result(Path(json.loads(retried.stdout)["result"]["result_bundle"]["path"]), ".txt")
+    _assert_reference_bundle(Path(json.loads(retried.stdout)["result"]["result_bundle"]["path"]), ".txt")
     third = run_cli(repository, "execute", "--json", environment_overrides=environment)
     assert third.returncode == 10
 
@@ -161,7 +161,7 @@ def test_watcher_accepts_suffixed_patch_but_does_not_loop_after_failure(tmp_path
     assert json.loads(first_log.getvalue())["process_exit_code"] == 23
     bundles = tuple(exchange.glob("*_Result_Bundle_*.zip.txt"))
     assert len(bundles) == 1
-    _assert_result(bundles[0], ".txt")
+    _assert_reference_bundle(bundles[0], ".txt")
     second = poll_repositories_once(state, delegate=delegate, log_stream=StringIO(), error_stream=StringIO())
     assert second is WatcherPollOutcome.WAITING
     assert tuple(exchange.glob("*_Result_Bundle_*.zip.txt")) == bundles
@@ -230,7 +230,7 @@ def test_execute_result_suffix_covers_dry_run_and_output_override(
     assert completed.returncode == 0, completed.stdout + completed.stderr
     result_path = Path(json.loads(completed.stdout)["result"]["result_bundle"]["path"])
     assert result_path.parent == output.resolve()
-    _assert_result(result_path, ".txt")
+    _assert_reference_bundle(result_path, ".txt")
     assert (repository / "automatic-result.txt").exists() is not dry_run
 
 
@@ -241,4 +241,4 @@ def test_old_suffixed_patch_is_still_accepted_after_suffix_is_cleared(tmp_path: 
     assert run_cli(repository, "configure", "bundle-suffix", "--clear", environment_overrides=environment).returncode == 0
     completed = run_cli(repository, "execute", "--json", environment_overrides=environment)
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    _assert_result(Path(json.loads(completed.stdout)["result"]["result_bundle"]["path"]), "")
+    _assert_reference_bundle(Path(json.loads(completed.stdout)["result"]["result_bundle"]["path"]), "")

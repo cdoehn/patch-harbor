@@ -10,7 +10,7 @@ from tests.exchange_support import _identity_record
 from tests.recovery_support import _pending, _edit_record
 from tests.registration_support import git
 
-pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures('prepared_result_producer')]
+pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures('prepared_reference_producer')]
 
 
 @pytest.mark.parametrize('rename_as_result', [False, True])

@@ -865,3 +865,16 @@ timestamps, statuses and size bounds; the reader preserves version-1 support.
 Execute data may include `entrypoint_name` and an unambiguous declared
 `bundle_number`. These are display metadata; full hashes and bindings still
 govern identity and all Core decisions.
+
+## Reference and publication names
+
+`api.bundle(...)` returns `StateBundleResult`. Its `report` remains a `RunReport`.
+The report's `result_bundle` field contains `BundlePublicationResult`, with a
+`BundlePublicationStatus` describing whether publication succeeded, failed or
+was not attempted. The Python type names cover both State and Result publication;
+the persisted `result_bundle` key and existing JSON error/status values are unchanged.
+
+Shared capture, writer, runtime-resource and verification helpers use `Reference`
+names because both passive bundle kinds use them. Execute-specific result and
+recovery helpers retain their Result terminology. CLI commands and package formats
+are unchanged; old Python names are not retained as compatibility aliases.

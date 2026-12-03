@@ -11,7 +11,7 @@ import pytest
 from patchharbor import api
 from tests.registration_support import git
 from tests.reference_support import reference_entries, write_reference
-from tests.snapshot_support import produce_case, result_files
+from tests.snapshot_support import produce_case, read_reference_files
 
 pytestmark = pytest.mark.e2e
 
@@ -38,7 +38,7 @@ def test_layers_match_independent_original_states(tmp_path,monkeypatch,kind,obje
             assert f.sha256==hashlib.sha256(expected[path][1]).hexdigest()
             assert str(f.object_id)==hashlib.new(object_format,b'blob '+str(f.size).encode()+b'\0'+f.content).hexdigest()
     if kind=='mixed':
-        files,_=result_files(case.result)
+        files,_=read_reference_files(case.result)
         assert b'\ndelta ' in files['changes/staged.patch']
         assert b'\nliteral ' in files['changes/staged.patch']
         assert snapshot.base.files['replace'].content==b'old tracked\n'

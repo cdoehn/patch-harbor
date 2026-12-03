@@ -12,7 +12,7 @@ from tests.exchange_support import _configure_user, _register_context, _write_cu
 from tests.archive_support import ARCHIVE, _world, _bundle, _advance, _scan, _committing_patch, _rewrite
 
 
-pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("prepared_result_producer")]
+pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("prepared_reference_producer")]
 @pytest.mark.parametrize("name", [ARCHIVE, ".PatchHarbor-Archive", "My-Archive"])
 def test_archive_configuration_and_automatic_child_creation(tmp_path, name):
     env, exchange, repo, _ = _world(tmp_path)
@@ -107,7 +107,7 @@ def test_explicit_exchange_patch_keeps_explicit_selection_and_records_completion
     assert not package.exists()
 
 
-def test_clean_past_result_archives_but_current_result_is_preserved(tmp_path):
+def test_clean_past_state_bundle_archives_but_current_state_bundle_is_preserved(tmp_path):
     env, exchange, repo, _ = _world(tmp_path)
     old = _bundle(repo, env)
     old_bytes = old.read_bytes()
@@ -120,7 +120,7 @@ def test_clean_past_result_archives_but_current_result_is_preserved(tmp_path):
     assert current.exists()
 
 
-def test_current_and_failed_and_uncommitted_results_are_never_archived(tmp_path):
+def test_current_failed_and_uncommitted_references_are_never_archived(tmp_path):
     env, exchange, repo, context = _world(tmp_path)
     current = _bundle(repo, env)
     package = exchange / "failure.zip"
@@ -200,7 +200,7 @@ def test_no_recursion_and_no_foreign_or_corrupt_downloads_moved(tmp_path):
 
 
 @pytest.mark.parametrize("damage", ["hash", "missing", "extra", "dirty", "fingerprint", "context", "run", "duplicate"])
-def test_inconsistent_result_is_kept_even_with_ancestor_commit(tmp_path, damage):
+def test_inconsistent_state_bundle_is_kept_even_with_ancestor_commit(tmp_path, damage):
     env, exchange, repo, _ = _world(tmp_path)
     result = _bundle(repo, env)
     def mutate(files):
@@ -275,7 +275,7 @@ def test_applicable_patch_is_not_archived_by_age_or_bundle_maintenance(tmp_path)
     assert git(repo, "rev-parse", "HEAD").stdout.strip() == context["base_commit"]
 
 
-def test_unknown_repository_result_is_kept_by_global_maintenance(tmp_path):
+def test_unknown_repository_state_bundle_is_kept_by_global_maintenance(tmp_path):
     env, exchange, repo, _ = _world(tmp_path)
     result = _bundle(repo, env)
     _advance(repo)

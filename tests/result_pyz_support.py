@@ -14,7 +14,7 @@ def canonical():
     return prepared(payloads)[2]
 
 
-def current_result(raw, **options):
+def current_reference(raw, **options):
     files,binding = reference_entries(handoff=True,**options)
     return attach_pyz(files,raw), binding
 

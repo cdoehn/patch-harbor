@@ -69,7 +69,7 @@ def test_invalid_generations_never_reach_repository_or_execution(tmp_path, monke
 
 
 @pytest.mark.parametrize('version', [1, 2, 3, 4, 6, True])
-def test_old_or_future_result_cannot_be_used_to_pack_a_task(tmp_path, version):
+def test_unsupported_reference_format_cannot_be_used_to_pack_a_task(tmp_path, version):
     files, _ = reference_entries()
     manifest = json.loads(files['manifest.json'])
     manifest['format_version'] = version
@@ -89,7 +89,7 @@ def test_old_or_future_result_cannot_be_used_to_pack_a_task(tmp_path, version):
 @pytest.mark.e2e
 @pytest.mark.parametrize('command', ['execute', 'apply'])
 @pytest.mark.parametrize('exit_code,dry_run', [(0, False), (7, False), (0, True)])
-def test_result_task_execute_result_roundtrip_keeps_actual_outcome(
+def test_state_task_execute_result_roundtrip_keeps_actual_outcome(
     repository, tmp_path, command, exit_code, dry_run,
 ):
     root, exchange = repository

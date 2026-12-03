@@ -177,7 +177,7 @@ def test_cleanup_warnings_are_full_json_success_without_observer(request_files, 
 
 @pytest.mark.packaging
 def test_built_distribution_packs_outside_checkout_with_own_pinned_resources(
-    request_files, built_result_source, tmp_path,
+    request_files, installed_reference_producer, tmp_path,
 ):
     import os
     import subprocess
@@ -186,7 +186,7 @@ def test_built_distribution_packs_outside_checkout_with_own_pinned_resources(
     from tests.runtime_permissions import readonly_tree
     # Keep permission changes inside this test's own tree, not the shared build.
     installed = tmp_path/'installed'
-    shutil.copytree(built_result_source, installed)
+    shutil.copytree(installed_reference_producer, installed)
     outside = tmp_path/'outside'; outside.mkdir()
     contents, reference, output = request_files
     script = '''

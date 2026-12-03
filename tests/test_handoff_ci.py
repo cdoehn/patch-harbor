@@ -18,6 +18,7 @@ def nodes_for(suite, platform):
     nodes = [f'tests/test_probe.py::test_{suite}']
     if suite in ('packaging', 'windows'):
         nodes += ['tests/test_runtime_export_distribution.py::test_wheel_sdist_pyz_public_export_byte_equality']
+        # Frozen format-1 receipt identity; current tests use stable proof IDs.
         nodes += [f'tests/test_pyz_result_e2e.py::test_first_production_result_uses_own_instruction_then_regular_pyz_execute[{kind}]' for kind in ('full', 'diff', 'mixed')]
         nodes += [f'tests/test_runtime_packaging.py::test_standard_installation_and_three_offline_canonical_generations[{route}]' for route in ('wheel', 'source', 'sdist')]
         nodes += ['tests/test_packaging_e2e.py::test_release_distributions_run_after_pipx_installation',

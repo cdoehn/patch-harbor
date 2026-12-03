@@ -198,15 +198,15 @@ def test_runtime_resource_and_shared_budgets_are_independent(monkeypatch):
 
 
 @pytest.mark.packaging
-def test_normal_wheel_prepares_distinct_finite_profiles_without_watcher_in_pyz(built_result_source):
-    pyz_recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    pyz_raw=pyz.build_pyz_bytes(pyz_recipe,lambda name,size:(built_result_source/name).read_bytes())
+def test_normal_wheel_prepares_distinct_finite_profiles_without_watcher_in_pyz(installed_reference_producer):
+    pyz_recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
+    pyz_raw=pyz.build_pyz_bytes(pyz_recipe,lambda name,size:(installed_reference_producer/name).read_bytes())
     assert read(pyz_raw)==pyz_recipe
     # Production installation retains the Watcher, while only its Core-PYZ
     # runtime profile is prepared. Legacy wheel readers have separate fixtures.
-    assert (built_result_source/'patchharbor_watcher/__init__.py').is_file()
-    assert not (built_result_source/'patchharbor/_runtime/recipe.json').exists()
-    assert not (built_result_source/'patchharbor/_runtime_identity.py').exists()
+    assert (installed_reference_producer/'patchharbor_watcher/__init__.py').is_file()
+    assert not (installed_reference_producer/'patchharbor/_runtime/recipe.json').exists()
+    assert not (installed_reference_producer/'patchharbor/_runtime_identity.py').exists()
     with ZipFile(BytesIO(pyz_raw)) as archive:
         assert not any(name.startswith('patchharbor_watcher/') for name in archive.namelist())
         assert 'patchharbor/_runtime/recipe.json' not in archive.namelist()
@@ -230,12 +230,12 @@ def test_generated_entrypoint_rejects_old_python_before_any_core_import(version)
 
 @pytest.mark.packaging
 @pytest.mark.parametrize('isolated', [False, True])
-def test_built_pyz_entrypoint_imports_shared_cli_without_install_or_watcher(built_result_source, tmp_path, isolated):
+def test_built_pyz_entrypoint_imports_shared_cli_without_install_or_watcher(installed_reference_producer, tmp_path, isolated):
     import os
     import subprocess
     import sys
-    recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.build_pyz_bytes(recipe, lambda name,size:(built_result_source/name).read_bytes())
+    recipe = pyz.parse_recipe((installed_reference_producer / pyz.RECIPE_PATH).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name,size:(installed_reference_producer/name).read_bytes())
     candidate = tmp_path / recipe.pyz_name;candidate.write_bytes(raw)
     outside = tmp_path / 'outside';outside.mkdir()
     env = {k:v for k,v in os.environ.items() if k not in ('PYTHONPATH','PYTHONHOME')}

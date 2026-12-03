@@ -24,10 +24,10 @@ def _bundle(repository: Path, environment: dict[str, str], *arguments: str):
     completed = run_cli(repository, "bundle", "--json", *arguments, environment_overrides=environment)
     assert completed.returncode == 0, completed.stderr + completed.stdout
     path = Path(json.loads(completed.stdout)["result"]["state_bundle_path"])
-    return path, _read_result(path)
+    return path, _read_reference(path)
 
 
-def _read_result(path: Path) -> dict[str, object]:
+def _read_reference(path: Path) -> dict[str, object]:
     with zipfile.ZipFile(path) as archive:
         assert archive.testzip() is None
         for name in (CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME):
@@ -104,7 +104,7 @@ def test_fresh_configuration_and_explicit_output_are_not_confused(tmp_path: Path
     assert second_path.name.endswith(".zip.txt")
     assert first["exchange_directory"] == str(exchange)
     assert first["bundle_suffix"] == ""
-    assert _read_result(first_path) == first  # no sidecar/stale regeneration
+    assert _read_reference(first_path) == first  # no sidecar/stale regeneration
     assert first["run_id"] != second["run_id"]
     assert run_cli(repository, "configure", "bundle-suffix", "--clear", environment_overrides=environment).returncode == 0
     _, third = _bundle(repository, environment)
@@ -144,13 +144,13 @@ def test_execute_failure_retry_and_dry_run_all_embed_fresh_handoff(tmp_path: Pat
     dry_run = run_cli(cwd, "execute", "--json", "--dry-run", *origin, environment_overrides=environment)
     assert dry_run.returncode == 0, dry_run.stderr + dry_run.stdout
     dry_doc = json.loads(dry_run.stdout)
-    _read_result(Path(dry_doc["result"]["result_bundle"]["path"]))
+    _read_reference(Path(dry_doc["result"]["result_bundle"]["path"]))
     failed = run_cli(cwd, "execute", "--json", *origin, environment_overrides=environment)
     assert failed.returncode == 23, failed.stdout + failed.stderr
     doc = json.loads(failed.stdout)
     # Execute error JSON exposes the reference bundle path in the result as before.
     result_path = Path(doc["result"]["result_bundle"]["path"])
-    result_data = _read_result(result_path)
+    result_data = _read_reference(result_path)
     assert result_data["repository_path"] == str(repository.resolve())
     assert result_data["repository_context"] == initial["repository_context"]
     assert git(repository, "status", "--porcelain").stdout == ""
@@ -161,7 +161,7 @@ def test_execute_failure_retry_and_dry_run_all_embed_fresh_handoff(tmp_path: Pat
     Path(environment["PH_HANDOFF_READY"]).touch()
     success = run_cli(repository, "execute", "--json", environment_overrides=environment)
     assert success.returncode == 0, success.stdout + success.stderr
-    fresh = _read_result(Path(json.loads(success.stdout)["result"]["result_bundle"]["path"]))
+    fresh = _read_reference(Path(json.loads(success.stdout)["result"]["result_bundle"]["path"]))
     assert fresh["run_id"] != result_data["run_id"]
     assert git(repository, "status", "--porcelain").stdout == ""
     assert run_cli(repository, "execute", "--json", environment_overrides=environment).returncode == 10
@@ -178,7 +178,7 @@ def test_explicit_foreign_repo_uses_target_facts_and_metadata_is_not_payload(tmp
     _write_patch(patch, context_b, data_b, root_payload=True)
     completed = run_cli(repo_a, "execute", "--json", str(patch), environment_overrides=environment)
     assert completed.returncode == 0, completed.stderr + completed.stdout
-    actual = _read_result(Path(json.loads(completed.stdout)["result"]["result_bundle"]["path"]))
+    actual = _read_reference(Path(json.loads(completed.stdout)["result"]["result_bundle"]["path"]))
     assert actual["repository_path"] == str(repo_b.resolve())
     assert (repo_b / CHAT_INSTRUCTIONS_NAME).read_text() == "actual project documentation\n"
     assert not (repo_b / TASK_HANDOFF_DIRECTORY).exists()
@@ -206,7 +206,7 @@ def test_watcher_regenerates_local_handoff_and_does_not_loop(tmp_path: Path) -> 
     assert poll_repositories_once(state, delegate=delegate, log_stream=StringIO(), error_stream=StringIO()) is WatcherPollOutcome.ERROR
     after = set(exchange.glob("*_Result_Bundle_*.zip"))
     (result,) = after - before
-    data = _read_result(result)
+    data = _read_reference(result)
     assert data["repository_path"] == str(repository.resolve())
     assert data["run_id"] != initial["run_id"]
     assert poll_repositories_once(state, delegate=delegate, log_stream=StringIO(), error_stream=StringIO()) is WatcherPollOutcome.WAITING
@@ -237,7 +237,7 @@ def test_configuration_change_during_handoff_is_revalidated(tmp_path: Path, monk
 
 
 def test_template_failure_publishes_no_incomplete_bundle(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unavailable_result_producer,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unavailable_reference_runtime,
 ) -> None:
     import patchharbor.chat_instructions as template_module
     environment, exchange = _configure_user(tmp_path)
@@ -255,9 +255,9 @@ def test_template_failure_publishes_no_incomplete_bundle(
 
 
 @pytest.mark.parametrize("line_ending", [b"\r\n", b"\r"], ids=["crlf", "cr"])
-def test_result_bundle_normalizes_generated_instructions_not_repository_bytes(
+def test_state_bundle_normalizes_generated_instructions_not_repository_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line_ending: bytes,
-    unavailable_result_producer,
+    unavailable_reference_runtime,
 ) -> None:
     import patchharbor.chat_instructions as template_module
     environment, exchange = _configure_user(tmp_path)

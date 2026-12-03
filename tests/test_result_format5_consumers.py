@@ -17,7 +17,7 @@ from tools import pyz_bootstrap as bootstrap
 from tests.platform_support import project_environment, run_cli
 from tests.result_pyz_support import attach_pyz
 from tests.reference_support import edit_document, write_reference
-from tests.result_pyz_support import canonical, current_result
+from tests.result_pyz_support import canonical, current_reference
 
 
 
@@ -84,8 +84,8 @@ def test_real_recovery_requires_full_format3_success(canonical,tmp_path,state):
 
 
 @pytest.mark.parametrize('status',['embedded','unavailable'])
-def test_result3_publication_and_bootstrap_keep_strict_format_boundaries(canonical,tmp_path,status):
-    files,_=current_result(canonical if status=='embedded' else None)
+def test_reference_publication_and_bootstrap_keep_strict_format_boundaries(canonical,tmp_path,status):
+    files,_=current_reference(canonical if status=='embedded' else None)
     reference=tmp_path/'result.zip';write_reference(reference,files)
     publication._verify_reference_bundle(reference,execution_present=False)
     if status=='embedded':
@@ -100,7 +100,7 @@ def test_result3_publication_and_bootstrap_keep_strict_format_boundaries(canonic
 
 
 def test_format3_unicode_snapshot_and_standalone_pyz_classification(canonical,tmp_path):
-    files,_=current_result(canonical)
+    files,_=current_reference(canonical)
     name='runtime/Grüße dir/Datei.py'
     files['base/'+name]=files.pop('base/tracked.txt')
     edit_document(files,'manifest.json',lambda d:d['base_entries'][0].update(path=name))

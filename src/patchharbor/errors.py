@@ -141,7 +141,7 @@ def reference_bundle_error(
     emergency_diagnostics_path: Path | None = None,
     emergency_diagnostics_failed: bool = False,
 ) -> PatchHarborError:
-    """Create one failure for manual Result Bundle generation."""
+    """Create a State/Result publication failure with the existing error code."""
     return PatchHarborError(
         message,
         FailureReason.RESULT_BUNDLE_ERROR,

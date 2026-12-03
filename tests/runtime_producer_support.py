@@ -1,6 +1,6 @@
 """Opt-in prepared producer for archive/recovery proofs that require no warnings.
 
-Source-checkout Result tests deliberately keep their unavailable-runtime path.
+Source-checkout reference tests deliberately keep their unavailable-runtime path.
 These fixtures use resources from a real build, with the same source code as the
 in-process tests, and route child CLIs through that built distribution too.
 """
@@ -22,7 +22,7 @@ from tests import platform_support
 
 
 @pytest.fixture(scope="session")
-def built_result_source(tmp_path_factory):
+def installed_reference_producer(tmp_path_factory):
     root = tmp_path_factory.mktemp("result-producer")
     source, output, installed = root / "source", root / "dist", root / "installed"
     source.mkdir()
@@ -39,7 +39,7 @@ def built_result_source(tmp_path_factory):
 
 
 @pytest.fixture
-def unavailable_result_producer(monkeypatch):
+def unavailable_reference_runtime(monkeypatch):
     """Select the source fallback explicitly, including inside installed tests."""
     def provider():
         captured = PyzProvider()
@@ -52,9 +52,9 @@ def unavailable_result_producer(monkeypatch):
 
 
 @pytest.fixture
-def prepared_result_producer(built_result_source, monkeypatch):
-    identity = producer_id(parse_recipe((built_result_source / RECIPE_PATH).read_bytes()))
-    monkeypatch.setattr(pyz_artifact, "own_resources", lambda: DirectoryResources(built_result_source))
+def prepared_reference_producer(installed_reference_producer, monkeypatch):
+    identity = producer_id(parse_recipe((installed_reference_producer / RECIPE_PATH).read_bytes()))
+    monkeypatch.setattr(pyz_artifact, "own_resources", lambda: DirectoryResources(installed_reference_producer))
 
     def provider():
         captured = PyzProvider()
@@ -63,5 +63,5 @@ def prepared_result_producer(built_result_source, monkeypatch):
 
     assert provider().capture().status == "embedded"
     monkeypatch.setattr(result_resources, "PyzProvider", provider)
-    monkeypatch.setattr(platform_support, "CLI_SOURCE_PATH", built_result_source)
-    return built_result_source
+    monkeypatch.setattr(platform_support, "CLI_SOURCE_PATH", installed_reference_producer)
+    return installed_reference_producer

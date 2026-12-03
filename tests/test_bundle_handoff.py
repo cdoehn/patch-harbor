@@ -413,7 +413,7 @@ def test_version3_helper_is_passive_and_strictly_bound(tmp_path, fault):
 
 
 @pytest.mark.parametrize('fault', [None, 'missing', 'changed', 'extra', 'downgrade'])
-def test_result_reader_preserves_and_verifies_separate_helper(tmp_path, fault):
+def test_reference_reader_preserves_and_verifies_separate_helper(tmp_path, fault):
     from patchharbor.bundle_handoff import BOOTSTRAP_NAME
     from patchharbor.reference_reader import capture_reference
     from tests.reference_support import reference_entries, write_reference

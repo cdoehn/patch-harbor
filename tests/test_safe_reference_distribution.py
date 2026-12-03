@@ -22,16 +22,16 @@ pytestmark = [pytest.mark.packaging,
 @pytest.mark.proof('reference.safe-distribution', parameter='case_id')
 @pytest.mark.parametrize('case_id', [route + '-' + kind for route in ('wheel', 'pyz') for kind in ('clean', 'mixed', 'filter')])
 def test_built_artifact_safe_export_and_offline_native_read(
-        built_result_source, tmp_path, monkeypatch, case_id):
+        installed_reference_producer, tmp_path, monkeypatch, case_id):
     route, kind = case_id.split('-', 1)
     case = produce_case(tmp_path, monkeypatch, kind='mixed' if kind == 'mixed' else 'clean')
     calls = arm_helper(tmp_path, case.repository, 'clean') if kind == 'filter' else None
     before = source_bytes(case.repository)
-    recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (built_result_source / name).read_bytes())
+    recipe = pyz.parse_recipe((installed_reference_producer / pyz.RECIPE_PATH).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (installed_reference_producer / name).read_bytes())
     artifact = tmp_path / recipe.pyz_name
     artifact.write_bytes(raw)
-    selected = artifact if route == 'pyz' else built_result_source
+    selected = artifact if route == 'pyz' else installed_reference_producer
     outside = tmp_path / 'outside'
     outside.mkdir()
     output = outside / 'output'

@@ -97,7 +97,7 @@ def test_stale_or_forged_plan_cannot_authorize_a_new_boundary(tmp_path,monkeypat
     assert source_bytes(tmp_path)==before
 
 
-def test_source_change_after_capture_does_not_publish_mixed_result(tmp_path,monkeypatch):
+def test_source_change_after_capture_does_not_publish_mixed_state_bundle(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output)
     original=safe_export.capture_safe_reference;changed=[]
     def capture(*args):
@@ -149,7 +149,7 @@ def test_real_permission_failure_does_not_mutate_source_or_publish(tmp_path,monk
     finally:output.chmod(0o700)
 
 
-def test_cleanup_failure_reports_the_actually_published_result(tmp_path,monkeypatch):
+def test_cleanup_failure_reports_the_actually_published_state_bundle(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output);before=source_bytes(repo)
     def failure(*args):raise OSError('injected cleanup failure')
     monkeypatch.setattr(safe_export,'_cleanup_diagnostics',failure)
@@ -172,7 +172,7 @@ def test_interrupt_before_publication_keeps_source_and_error_evidence(tmp_path,m
     assert (caught.value.emergency_diagnostics_path/'failure.json').is_file()
 
 
-def test_killed_writer_never_exposes_partial_final_result(tmp_path,monkeypatch):
+def test_killed_writer_never_exposes_partial_state_bundle(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);before=source_bytes(repo)
     program='''
 import sys

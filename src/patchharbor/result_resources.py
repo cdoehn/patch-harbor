@@ -69,7 +69,7 @@ class ReferenceRuntimePayload:
 
 
 def runtime_payload(artifact: PyzArtifact | None, *, reason: str | None = None) -> ReferenceRuntimePayload:
-    """Prepare the sole production Runtime-3/PYZ payload for Result format 4."""
+    """Prepare the shared Runtime-3/PYZ payload for State/Result format 5."""
     doc = {
         'marker':'patch-harbor-runtime', 'format_version':3,
         'status':'unavailable', 'reason':reason, 'distribution':'patchharbor',

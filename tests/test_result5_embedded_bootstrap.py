@@ -18,18 +18,18 @@ from tests.reference_support import reference_entries, write_reference
 @pytest.mark.packaging
 @pytest.mark.parametrize('result_formats', [[5]], ids=['current_caps'])
 @pytest.mark.parametrize('corrupt_snapshot',[False,True])
-def test_own_embedded_bootstrap_runs_in_fresh_process_and_pack_uses_same_result(
-    built_result_source, request_files, tmp_path, corrupt_snapshot, result_formats,
+def test_own_embedded_bootstrap_runs_in_fresh_process_and_pack_uses_same_reference(
+    installed_reference_producer, request_files, tmp_path, corrupt_snapshot, result_formats,
 ):
-    recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(installed_reference_producer/name).read_bytes())
     files,_=reference_entries(handoff=True)
     files=attach_pyz(files,raw)
     edit_metadata(files,lambda doc:doc['capabilities'].update(result_formats=result_formats))
     from patchharbor.chat_instructions import render_chat_handoff
     document=json.loads(files['environment.json']);document['format_version']=3
-    handoff=render_chat_handoff(document, template=(built_result_source/pyz.CHAT_PATH).read_text(),
-                                bootstrap=(built_result_source/pyz.BOOTSTRAP_PATH).read_bytes())
+    handoff=render_chat_handoff(document, template=(installed_reference_producer/pyz.CHAT_PATH).read_text(),
+                                bootstrap=(installed_reference_producer/pyz.BOOTSTRAP_PATH).read_bytes())
     files.update(dict(handoff.entries()))
     if corrupt_snapshot:files['base/tracked.txt']+=b'changed after snapshot'
     reference=tmp_path/'actual-reference.zip';write_reference(reference,files)

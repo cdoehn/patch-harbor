@@ -20,7 +20,7 @@ from tests.pyz_variant_support import variant, rewrite
 from tests.result_pyz_support import attach_pyz
 from tests.result_runtime_support import edit_metadata
 from tests.reference_support import reference_entries, write_reference, bound_package, edit_document
-from tests.pyz_variant_support import result_file
+from tests.pyz_variant_support import write_state_reference
 
 
 
@@ -33,7 +33,7 @@ def test_both_closed_variants_pass_static_reference_and_bootstrap_without_import
     raw = variant(requirement)
     recipe = read(raw)
     assert recipe.requires_python == requirement
-    path, _, binding = result_file(tmp_path, raw)
+    path, _, binding = write_state_reference(tmp_path, raw)
     patch = tmp_path / 'patch.zip'; bound_package(patch, binding)
     monkeypatch.setattr(bootstrap.importlib, 'import_module', lambda *a, **k: pytest.fail('data imported'))
     assert api.validate_task(patch, reference_bundle=path).binding_matches
@@ -49,7 +49,7 @@ def test_both_closed_variants_pass_static_reference_and_bootstrap_without_import
 def test_unknown_python_contract_is_rejected_even_with_recomputed_ids(tmp_path, requirement):
     raw = rewrite(variant('>=3.10'), recipe_changes={'requires_python': requirement})
     with pytest.raises(pyz.RuntimeDataError): read(raw)
-    path, _, binding = result_file(tmp_path, raw)
+    path, _, binding = write_state_reference(tmp_path, raw)
     patch = tmp_path / 'patch.zip'; bound_package(patch, binding)
     with pytest.raises(api.PatchHarborError) as caught: api.validate_task(patch, reference_bundle=path)
     assert int(exit_code_for_error(caught.value)) == 4
@@ -75,7 +75,7 @@ def test_rehashed_variant_disagreements_never_become_valid_references(tmp_path, 
     elif fault == 'identity': raw = rewrite(raw, identity_bytes=pyz.identity_module('0' * 64))
     if not fault.startswith('metadata_'):
         with pytest.raises(pyz.RuntimeDataError): read(raw)
-    path, files, binding = result_file(tmp_path, raw)
+    path, files, binding = write_state_reference(tmp_path, raw)
     if fault == 'metadata_requirement': edit_metadata(files, lambda d: d.update(requires_python=other))
     elif fault == 'metadata_version': edit_metadata(files, lambda d: d.update(version='9.9'))
     elif fault == 'metadata_content': edit_metadata(files, lambda d: d.update(content_id='0' * 64))
@@ -106,7 +106,7 @@ def test_unavailable_metadata_retains_only_known_closed_requirements(tmp_path, r
 @pytest.mark.parametrize('requirement', ['>=3.10'])
 @pytest.mark.parametrize('version', [(3, 9), (3, 10), (3, 11), (3, 12), (3, 14)])
 def test_bootstrap_separates_static_readability_from_selected_runtime_minimum(tmp_path, monkeypatch, requirement, version):
-    path, _, _ = result_file(tmp_path, variant(requirement))
+    path, _, _ = write_state_reference(tmp_path, variant(requirement))
     # Only the bootstrap's interpreter view is simulated; never claim a native
     # old-Python process from this boundary test.
     monkeypatch.setattr(bootstrap, 'sys', SimpleNamespace(version_info=version))
@@ -139,7 +139,7 @@ def test_both_canonical_entrypoints_guard_before_core_import(requirement, versio
 
 
 def test_relabelled_assessment_cannot_bypass_original_artifact_minimum(tmp_path, monkeypatch):
-    path, _, _ = result_file(tmp_path, variant('>=3.10'))
+    path, _, _ = write_state_reference(tmp_path, variant('>=3.10'))
     assessment = bootstrap.assess(path, trusted_source_sha256=pyz.sha256(path.read_bytes()))
     monkeypatch.setattr(bootstrap, 'sys', SimpleNamespace(version_info=(3, 10)))
     assessment = replace(assessment, requires_python='>=3.12')
@@ -167,11 +167,11 @@ def test_inner_budgets_and_hashes_precede_bootstrap_import(tmp_path, monkeypatch
 
 
 @pytest.mark.packaging
-def test_writer_uses_python310_requirement_and_start_bytes(built_result_source):
+def test_writer_uses_python310_requirement_and_start_bytes(installed_reference_producer):
     from patchharbor.result_resources import runtime_payload
-    recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
+    recipe = pyz.parse_recipe((installed_reference_producer / pyz.RECIPE_PATH).read_bytes())
     assert recipe.requires_python == '>=3.10'
-    assert (built_result_source / pyz.MAIN_PATH).read_bytes() == pyz.MAIN_BYTES
+    assert (installed_reference_producer / pyz.MAIN_PATH).read_bytes() == pyz.MAIN_BYTES
     assert json.loads(runtime_payload(None, reason='source_not_prepared').metadata)['requires_python'] == '>=3.10'
 
 
@@ -180,13 +180,13 @@ def test_writer_uses_python310_requirement_and_start_bytes(built_result_source):
 @pytest.mark.proof('pyz.stdlib-variant', parameter='requirement')
 @pytest.mark.packaging
 @pytest.mark.parametrize('requirement', ['>=3.10'])
-def test_built_reader_variant_bootstraps_and_packs_in_fresh_stdlib_process(built_result_source, tmp_path, requirement):
-    recipe = pyz.parse_recipe((built_result_source / pyz.RECIPE_PATH).read_bytes())
-    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (built_result_source / name).read_bytes())
+def test_built_reader_variant_bootstraps_and_packs_in_fresh_stdlib_process(installed_reference_producer, tmp_path, requirement):
+    recipe = pyz.parse_recipe((installed_reference_producer / pyz.RECIPE_PATH).read_bytes())
+    raw = pyz.build_pyz_bytes(recipe, lambda name, size: (installed_reference_producer / name).read_bytes())
     # Explicit variant fixture; the normal writer now produces >=3.10.
     raw = rewrite(raw, recipe_changes={'requires_python': requirement},
                   payload_changes={n: pyz.main_bytes(requirement) for n in ('__main__.py', pyz.MAIN_PATH)})
-    reference, _, _ = result_file(tmp_path, raw)
+    reference, _, _ = write_state_reference(tmp_path, raw)
     contents = tmp_path / 'contents'; contents.mkdir(); (contents / 'run.sh').write_bytes(b'# PATCHHARBOR\nexit 0\n')
     output = tmp_path / 'output'; output.mkdir()
     script = '''

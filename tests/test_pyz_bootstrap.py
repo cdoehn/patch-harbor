@@ -166,13 +166,13 @@ def test_budgets_precede_zipfile_inventory_allocation(reference,monkeypatch,faul
 
 
 @pytest.mark.parametrize('version',[1,2])
-def test_unsupported_result_never_selects_an_execution_fallback(reference,version):
+def test_unsupported_reference_never_selects_an_execution_fallback(reference,version):
     path,files,_=reference
     edit_document(files,'manifest.json',lambda d:d.update(format_version=version));write_reference(path,files)
     with pytest.raises(ValueError):trusted(path)
 
 
-def test_unavailable_runtime_does_not_erase_or_repair_the_original_result(reference):
+def test_unavailable_runtime_preserves_original_reference(reference):
     path,files,_=reference
     files=attach_pyz(files,None);write_reference(path,files);before=path.read_bytes()
     with pytest.raises(bootstrap.BootstrapUnavailable):trusted(path)
@@ -203,10 +203,10 @@ def test_changed_prepared_file_is_rejected_before_import(reference,tmp_path,monk
 
 @pytest.mark.packaging
 def test_fresh_stdlib_only_process_prepares_imports_and_uses_built_pyz_without_subprocesses(
-    built_result_source,request_files,tmp_path,
+    installed_reference_producer,request_files,tmp_path,
 ):
-    recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(installed_reference_producer/name).read_bytes())
     files,_=reference_entries(handoff=True)
     reference=tmp_path/'future-result.zip';write_reference(reference,attach_pyz(files,raw))
     outside=tmp_path/'outside';outside.mkdir()
@@ -246,9 +246,9 @@ print(json.dumps({'package_sha256':packed.package_sha256,'path':str(packed.path)
 
 @pytest.mark.packaging
 @pytest.mark.parametrize('isolated',[False,True])
-def test_direct_pyz_cli_pack_inspect_validate_outside_checkout(built_result_source,request_files,tmp_path,isolated):
-    recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
+def test_direct_pyz_cli_pack_inspect_validate_outside_checkout(installed_reference_producer,request_files,tmp_path,isolated):
+    recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(installed_reference_producer/name).read_bytes())
     runtime=tmp_path/recipe.pyz_name;runtime.write_bytes(raw)
     outside=tmp_path/'outside';outside.mkdir()
     (outside/'patchharbor.py').write_bytes(b'raise AssertionError("foreign CWD")\n')

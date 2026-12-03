@@ -17,7 +17,7 @@ from tests.archive_support import ARCHIVE, _advance, _bundle, _rewrite, _scan, _
 from tests.exchange_support import _identity_record, _register_context, _write_custom_package
 from tests.recovery_support import _crash, _pending, _result, _edit_record
 
-pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("prepared_result_producer")]
+pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("prepared_reference_producer")]
 
 @pytest.mark.parametrize("explicit", [False, True])
 @pytest.mark.parametrize("trigger", ["manual", "watcher", "bundle"])

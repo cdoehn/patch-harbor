@@ -16,16 +16,16 @@ from patchharbor.platform import filesystem
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
 from patchharbor.reference_snapshot import read_reference_snapshot
 from tests.reference_support import reference_entries, write_reference
-from tests.snapshot_support import produce_case, result_files, update_json
+from tests.snapshot_support import produce_case, read_reference_files, update_json
 from tests.registration_support import git
 
 pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
-def changed_result(tmp_path,monkeypatch):
+def changed_state_bundle(tmp_path,monkeypatch):
     case=produce_case(tmp_path,monkeypatch)
-    files,modes=result_files(case.result)
+    files,modes=read_reference_files(case.result)
     return case,files,modes
 
 
@@ -38,8 +38,8 @@ def failure(path,files,modes=(),code=None):
 
 
 @pytest.mark.parametrize('variant',['old_oid','new_oid','offset','count','context','duplicate','truncated','unknown','traversal','mode','compressed','binary_size'])
-def test_corrupt_changes_never_return_a_partial_snapshot(changed_result,variant):
-    case,files,modes=changed_result
+def test_corrupt_changes_never_return_a_partial_snapshot(changed_state_bundle,variant):
+    case,files,modes=changed_state_bundle
     key='changes/staged.patch';raw=files[key]
     if variant in ('old_oid','new_oid'):
         pattern=rb'index ([0-9a-f]{40})\.\.([0-9a-f]{40})'
@@ -67,8 +67,8 @@ def test_corrupt_changes_never_return_a_partial_snapshot(changed_result,variant)
 
 
 @pytest.mark.parametrize('name',['tracked.txt','tracked.txt/child','loose/sub/child'])
-def test_untracked_collisions_are_not_last_writer_wins(changed_result,name):
-    case,files,modes=changed_result;data=b'collision'
+def test_untracked_collisions_are_not_last_writer_wins(changed_state_bundle,name):
+    case,files,modes=changed_state_bundle;data=b'collision'
     files['untracked/'+name]=data
     update_json(files,'manifest.json',lambda d:d['untracked_entries'].append({'path':name,'mode':'100644','size':len(data),'sha256':hashlib.sha256(data).hexdigest()}))
     failure(case.result,files,modes,api.SnapshotErrorCode.PATH_COLLISION)
@@ -125,8 +125,8 @@ def test_actual_file_change_during_read_is_rejected(tmp_path,monkeypatch):
 
 
 @pytest.mark.parametrize('limit', ['entries', 'bytes'])
-def test_outer_archive_budget_is_reported_as_resource_limit(changed_result, limit):
-    case,files,modes=changed_result
+def test_outer_archive_budget_is_reported_as_resource_limit(changed_state_bundle, limit):
+    case,files,modes=changed_state_bundle
     policy = replace(DEFAULT_RESOURCE_POLICY, **(
         {'max_zip_entries': 3} if limit == 'entries' else
         {'max_zip_total_bytes': sum(map(len, files.values())) - 1}))
@@ -136,7 +136,7 @@ def test_outer_archive_budget_is_reported_as_resource_limit(changed_result, limi
 
 
 def archive_content_bytes(path):
-    files, _ = result_files(path)
+    files, _ = read_reference_files(path)
     total = sum(map(len, files.values()))
     for name, raw in files.items():
         if name.startswith('runtime/') and name.endswith('.pyz'):
@@ -145,7 +145,7 @@ def archive_content_bytes(path):
     return total
 
 
-def test_embedded_pyz_budget_is_reported_as_resource_limit(tmp_path, monkeypatch, prepared_result_producer):
+def test_embedded_pyz_budget_is_reported_as_resource_limit(tmp_path, monkeypatch, prepared_reference_producer):
     case = produce_case(tmp_path, monkeypatch, kind='clean')
     total = archive_content_bytes(case.result)
     policy = replace(DEFAULT_RESOURCE_POLICY, max_zip_total_bytes=total)
@@ -157,7 +157,7 @@ def test_embedded_pyz_budget_is_reported_as_resource_limit(tmp_path, monkeypatch
 
 @pytest.mark.parametrize('runtime', ['embedded', 'unavailable'])
 def test_reconstruction_budget_is_independent_of_outer_and_runtime_archives(tmp_path, monkeypatch, request, runtime):
-    request.getfixturevalue('prepared_result_producer' if runtime == 'embedded' else 'unavailable_result_producer')
+    request.getfixturevalue('prepared_reference_producer' if runtime == 'embedded' else 'unavailable_reference_runtime')
     case = produce_case(tmp_path, monkeypatch, kind='clean')
     data = case.repository / 'compressible.bin'
     data.write_bytes(b'\0A' * (512 * 1024))

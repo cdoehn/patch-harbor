@@ -94,7 +94,7 @@ def produce_case(tmp_path, monkeypatch, *, kind='mixed', object_format='sha1', q
         'untracked':untracked,'effective':{**worktree,**untracked}})
 
 
-def result_files(path):
+def read_reference_files(path):
     with ZipFile(path) as z:
         return {i.filename:z.read(i) for i in z.infolist()}, tuple(i.filename for i in z.infolist() if (i.external_attr>>16)&0o111)
 

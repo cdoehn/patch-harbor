@@ -76,7 +76,7 @@ def attach_unchecked(files, raw):
     return files
 
 
-def result_file(tmp_path, raw):
+def write_state_reference(tmp_path, raw):
     files, binding = reference_entries(handoff=True)
     files = attach_unchecked(files, raw)
     path = tmp_path / 'reference.zip'

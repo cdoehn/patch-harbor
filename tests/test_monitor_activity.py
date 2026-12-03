@@ -224,7 +224,7 @@ def test_native_execute_reports_bundle_number_entrypoint_repo_and_exit(tmp_path,
     assert any(e['code'] == 'entrypoint' and e['status'] == 'success' for e in row['history'])
 
 
-def test_manual_result_bundle_is_a_separate_observed_operation(tmp_path, monkeypatch):
+def test_state_bundle_is_a_separate_observed_operation(tmp_path, monkeypatch):
     (root, context), = registered(tmp_path, monkeypatch)
     result = api.bundle(root)
     row = wait_for(lambda: next((r for r in api.monitor_live()['instances'] if r['kind'] == 'bundle' and r['completed']), None))

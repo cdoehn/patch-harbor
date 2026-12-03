@@ -40,7 +40,7 @@ def test_foreign_task_version_never_reaches_repository_resolution(tmp_path, monk
 
 
 @pytest.mark.parametrize('version', [None, True, '', '1.9.1', '2.0.0', '2.0.2', '99.0.0'])
-def test_foreign_result_never_becomes_reference_or_bootstrap(tmp_path, version):
+def test_foreign_version_reference_never_becomes_task_source_or_bootstrap(tmp_path, version):
     files, binding = reference_entries()
     manifest = json.loads(files['manifest.json'])
     manifest['patchharbor_version'] = version
@@ -69,7 +69,7 @@ def test_foreign_result_never_becomes_reference_or_bootstrap(tmp_path, version):
 
 @pytest.mark.parametrize('embedded', [False, True])
 @pytest.mark.parametrize('version', [None, '1.9.1', '2.0.0', '2.0.2'])
-def test_runtime_version_must_match_current_result_even_when_unavailable(tmp_path, embedded, version):
+def test_runtime_version_must_match_reference_even_when_unavailable(tmp_path, embedded, version):
     from tests.result_pyz_support import attach_pyz
     files, _ = reference_entries()
     if not embedded:

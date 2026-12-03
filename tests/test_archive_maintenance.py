@@ -24,7 +24,7 @@ from tests.archive_support import _world, _bundle, _advance, _committing_patch, 
 from tests.exchange_support import _register_context
 from tests.archive_support import _inputs
 
-pytestmark = pytest.mark.usefixtures("prepared_result_producer")
+pytestmark = pytest.mark.usefixtures("prepared_reference_producer")
 
 
 def _maintain(inputs, repo_id):
@@ -59,7 +59,7 @@ def _count_captures(monkeypatch):
     return captured
 
 
-def test_current_results_share_one_initial_capture_and_need_no_git_ancestry(tmp_path, monkeypatch):
+def test_current_state_bundles_share_one_initial_capture_and_need_no_git_ancestry(tmp_path, monkeypatch):
     env, exchange, repo, context = _world(tmp_path)
     current = _bundle(repo, env)
     for number in range(5):

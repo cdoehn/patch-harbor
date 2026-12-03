@@ -147,7 +147,7 @@ def test_corrupt_reference_never_produces_success(tmp_path, fault):
 
 @pytest.mark.e2e
 @pytest.mark.parametrize("dirty", [False, True])
-def test_real_registered_repository_and_real_generated_result_agree(tmp_path, monkeypatch, dirty):
+def test_real_registered_repository_and_generated_state_bundle_agree(tmp_path, monkeypatch, dirty):
     from tests.registration_support import create_repository, set_isolated_user_environment, git
     set_isolated_user_environment(monkeypatch, tmp_path / "user")
     repo = create_repository(tmp_path / "repo")

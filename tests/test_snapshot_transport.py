@@ -19,10 +19,10 @@ pytestmark = pytest.mark.packaging
 
 @pytest.mark.parametrize('route',['wheel','pyz'])
 def test_built_artifact_public_transport_without_git_shell_network_or_checkout(
-        built_result_source,prepared_result_producer,tmp_path,monkeypatch,route):
+        installed_reference_producer,prepared_reference_producer,tmp_path,monkeypatch,route):
     case=produce_case(tmp_path,monkeypatch)
-    recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
-    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes())
+    recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(installed_reference_producer/name).read_bytes())
     runtime=tmp_path/recipe.pyz_name;runtime.write_bytes(raw)
     outside=tmp_path/'python-only';outside.mkdir()
     reference=outside/'reference.zip';shutil.copyfile(case.result,reference)
@@ -42,7 +42,7 @@ def test_built_artifact_public_transport_without_git_shell_network_or_checkout(
     (case.repository/'tracked.txt').write_bytes(b'changed after export')
     environment={k:v for k,v in os.environ.items() if k not in ('PYTHONHOME','PYTHONPATH')}
     environment['PATH']=''
-    selected=str(runtime if route=='pyz' else built_result_source)
+    selected=str(runtime if route=='pyz' else installed_reference_producer)
     process=subprocess.run([sys.executable,'-I','-S','-B','-c',r'''
 import hashlib,json,os,runpy,sys
 from pathlib import Path
@@ -95,7 +95,7 @@ print(json.dumps({'origin':api.__file__,'package':str(packed.path),'sha256':pack
 
 @pytest.mark.parametrize('route',['wheel','pyz'])
 def test_guarded_host_execute_runs_from_actual_built_artifact(
-        built_result_source,prepared_result_producer,tmp_path,monkeypatch,route):
+        installed_reference_producer,prepared_reference_producer,tmp_path,monkeypatch,route):
     from patchharbor import api
     from tests.registration_support import create_repository,set_isolated_user_environment
     from tests.platform_support import native_script,native_value
@@ -103,16 +103,16 @@ def test_guarded_host_execute_runs_from_actual_built_artifact(
     repo=create_repository(tmp_path/'host');api.register(repo)
     exchange=tmp_path/'exchange';api.configure_exchange_directory(exchange,repository=repo)
     reference=api.bundle(repo).path
-    recipe=pyz.parse_recipe((built_result_source/pyz.RECIPE_PATH).read_bytes())
+    recipe=pyz.parse_recipe((installed_reference_producer/pyz.RECIPE_PATH).read_bytes())
     runtime=tmp_path/recipe.pyz_name
-    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(built_result_source/name).read_bytes());runtime.write_bytes(raw)
+    raw=pyz.build_pyz_bytes(recipe,lambda name,size:(installed_reference_producer/name).read_bytes());runtime.write_bytes(raw)
     contents=tmp_path/'contents';contents.mkdir()
     entrypoint=native_value('run.sh','run.ps1')
     body=native_script("printf 'artifact' > executed", "[IO.File]::WriteAllText('executed','artifact')")
     (contents/entrypoint).write_text(body);(contents/'payload').write_bytes(b'built host payload')
     outside=tmp_path/'outside';outside.mkdir()
     environment={k:v for k,v in os.environ.items() if k not in ('PYTHONHOME','PYTHONPATH')}
-    selected=str(runtime if route=='pyz' else built_result_source)
+    selected=str(runtime if route=='pyz' else installed_reference_producer)
     process=subprocess.run([sys.executable,'-I','-S','-B','-c',r'''
 import hashlib,json,sys
 from pathlib import Path

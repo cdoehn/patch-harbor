@@ -140,10 +140,10 @@ def test_capture_performs_no_writes_external_processes_or_network(monkeypatch, t
 @pytest.mark.packaging
 @pytest.mark.parametrize('kind', ['directory', 'pyz'])
 def test_real_built_producer_uses_only_own_resources_for_pack_from_readonly_runtime(
-    tmp_path, built_result_source, request_files, kind,
+    tmp_path, installed_reference_producer, request_files, kind,
 ):
     from tests.runtime_permissions import readonly_tree
-    installed = tmp_path/'installed'; shutil.copytree(built_result_source, installed)
+    installed = tmp_path/'installed'; shutil.copytree(installed_reference_producer, installed)
     recipe = pyz.parse_recipe((installed/pyz.RECIPE_PATH).read_bytes())
     archive = pyz.build_pyz_bytes(recipe, lambda name, size: (installed/name).read_bytes())
     path = installed/recipe.pyz_name; path.write_bytes(archive)

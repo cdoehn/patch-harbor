@@ -1,4 +1,4 @@
-"""Closed Result-5/PYZ metadata reader; described code is never imported."""
+"""Closed State/Result-5 runtime reader; described code is never imported."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

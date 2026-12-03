@@ -18,7 +18,7 @@ from patchharbor.reference_reader import (
 from patchharbor.zip_payloads import read_zip_payload_bytes
 from tests.result_runtime_support import descriptor, edit_metadata
 from tests.reference_support import bound_package, write_reference, edit_document
-from tests.result_pyz_support import canonical, current_result
+from tests.result_pyz_support import canonical, current_reference
 
 
 @pytest.mark.parametrize('status',['embedded','unavailable'])
@@ -26,7 +26,7 @@ from tests.result_pyz_support import canonical, current_result
                                        ('failure',True),('dry_run',False),('mismatch',False),
                                        ('timeout',True),('interrupted',True)])
 def test_new_reference_keeps_actual_state_and_explicit_full_runtime_facts(canonical,tmp_path,status,kind,dirty):
-    files,binding = current_result(canonical if status=='embedded' else None,kind=kind,dirty=dirty)
+    files,binding = current_reference(canonical if status=='embedded' else None,kind=kind,dirty=dirty)
     path=tmp_path/'result.zip';write_reference(path,files)
     facts,digest=read_reference(path)
     assert facts.format_version==5 and facts.runtime.status==status
@@ -52,7 +52,7 @@ def test_new_reference_keeps_actual_state_and_explicit_full_runtime_facts(canoni
 @pytest.mark.parametrize('reason',sorted(result_pyz.UNAVAILABLE_REASONS))
 @pytest.mark.parametrize('known',[False,True])
 def test_unavailable_runtime_preserves_known_or_unknown_producer_data(tmp_path,reason,known):
-    files,_=current_result(None)
+    files,_=current_reference(None)
     edit_metadata(files,lambda d:d.update(reason=reason,version=__version__,
                                          requires_python='>=3.10' if known else None))
     edit_document(files,'manifest.json',lambda d:d['runtime'].update(reason=reason))
@@ -74,7 +74,7 @@ def test_unavailable_runtime_preserves_known_or_unknown_producer_data(tmp_path,r
     'inconsistent_status','missing_handoff','foreign_path','empty_pyz','extra_tags',
 ])
 def test_corrupt_format3_never_becomes_a_full_native_reference(canonical,tmp_path,fault):
-    files,binding=current_result(canonical);doc=json.loads(files['runtime/runtime.json']);name=doc['artifact']['path']
+    files,binding=current_reference(canonical);doc=json.loads(files['runtime/runtime.json']);name=doc['artifact']['path']
     if fault=='missing_metadata':files.pop('runtime/runtime.json')
     elif fault=='missing_pyz':files.pop(name)
     elif fault=='metadata_hash':files['runtime/runtime.json'] += b' '
@@ -120,7 +120,7 @@ def test_corrupt_format3_never_becomes_a_full_native_reference(canonical,tmp_pat
 
 @pytest.mark.parametrize('fault',['unknown_reason','no_warning','hash_claim','profile_claim','capability_claim','extra_pyz'])
 def test_unavailable_is_not_a_permissive_repair_contract(tmp_path,fault):
-    files,_=current_result(None)
+    files,_=current_reference(None)
     if fault=='no_warning':edit_document(files,'logs/run.json',lambda d:d.update(warnings=[]))
     elif fault=='extra_pyz':files['runtime/extra.pyz']=b'extra'
     else:
@@ -140,7 +140,7 @@ def payloads(files):
 
 
 def test_shared_outer_inner_budget_is_exact_and_precedes_unbounded_expansion(canonical):
-    files,_=current_result(canonical);entries=payloads(files)
+    files,_=current_reference(canonical);entries=payloads(files)
     with ZipFile(BytesIO(canonical)) as archive:inner=sum(info.file_size for info in archive.infolist())
     maximum=sum(len(raw) for raw in files.values())+inner
     policy=replace(DEFAULT_RESOURCE_POLICY,max_zip_total_bytes=maximum)
@@ -149,7 +149,7 @@ def test_shared_outer_inner_budget_is_exact_and_precedes_unbounded_expansion(can
 
 
 def test_private_diagnostic_fallback_retains_every_nonruntime_requirement(canonical):
-    files,_=current_result(canonical);files['runtime/runtime.json']=b'damaged optional runtime'
+    files,_=current_reference(canonical);files['runtime/runtime.json']=b'damaged optional runtime'
     assert _parse_repository_payloads(payloads(files)).format_version==5
     with pytest.raises(ValueError):parse_reference_payloads(payloads(files))
     files['base/tracked.txt'] += b'changed snapshot'
@@ -158,7 +158,7 @@ def test_private_diagnostic_fallback_retains_every_nonruntime_requirement(canoni
 
 def test_pack_uses_full_reader_and_never_the_private_diagnostic_fallback(canonical,tmp_path,monkeypatch):
     from patchharbor import reference_reader
-    files,_=current_result(canonical);path=tmp_path/'result.zip';write_reference(path,files)
+    files,_=current_reference(canonical);path=tmp_path/'result.zip';write_reference(path,files)
     contents=tmp_path/'contents';contents.mkdir();(contents/'run.sh').write_bytes(b'#!/usr/bin/env bash\n# PATCHHARBOR\nexit 0\n')
     output=tmp_path/'output';output.mkdir()
     monkeypatch.setattr(reference_reader,'_parse_repository_payloads',lambda *a,**k:pytest.fail('pack used weak fallback'))

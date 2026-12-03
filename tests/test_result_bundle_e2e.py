@@ -937,7 +937,7 @@ def test_manual_bundle_rejects_repository_change_during_capture(
     assert tuple(output_directory.iterdir()) == ()
 
 
-def test_manual_bundle_publishes_from_verified_temporary_zip_in_result_directory(
+def test_state_bundle_publishes_from_verified_temporary_zip_in_output_directory(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

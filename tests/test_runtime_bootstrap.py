@@ -18,14 +18,14 @@ pytestmark = pytest.mark.packaging
 
 
 @pytest.mark.proof('installation.uv')
-def test_uv_installed_runtime_works_outside_checkout(built_result_source, tmp_path):
+def test_uv_installed_runtime_works_outside_checkout(installed_reference_producer, tmp_path):
     uv = shutil.which('uv')
     if uv is None:
         pytest.skip('uv route runs on the designated Ubuntu 26.04 CI lane')
     workspace = tmp_path / 'outside'; workspace.mkdir()
     environment = {k:v for k,v in os.environ.items() if k not in ('PYTHONPATH','PYTHONHOME')}
     environment.update(UV_CACHE_DIR=str(tmp_path/'uv-cache'), UV_PYTHON_DOWNLOADS='never')
-    wheel, = (built_result_source.parent / 'dist').glob('*.whl')
+    wheel, = (installed_reference_producer.parent / 'dist').glob('*.whl')
     target = workspace/'venv'/('Scripts/python.exe' if sys.platform=='win32' else 'bin/python')
     for command in (
         [uv,'venv','--offline','--no-python-downloads','--python',sys.executable,str(target.parent.parent)],
