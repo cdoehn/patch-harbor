@@ -605,5 +605,5 @@ def monitor_live(*, instance_id: str | None = None) -> dict:
 
 def watcher_observation():
     """Create an optional publisher owned by one watcher instance; close on exit."""
-    from patchharbor.monitor_live import start_publication
-    return start_publication('watcher')
+    from patchharbor.monitor_live import start_observation_publisher
+    return start_observation_publisher('watcher')

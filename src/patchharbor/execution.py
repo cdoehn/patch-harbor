@@ -317,8 +317,8 @@ def _control_process(
     output: OutputTargets | None = None,
 ) -> int:
     """Run one staged script through the configured output targets."""
-    from patchharbor.monitor_live import current_publication
-    publication = current_publication()
+    from patchharbor.monitor_live import current_observation_publisher
+    publication = current_observation_publisher()
     command = build_interpreter_command(
         interpreter,
         executable_path,

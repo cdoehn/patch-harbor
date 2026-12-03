@@ -21,11 +21,11 @@ from patchharbor.user_paths import raw_registration_user_paths
 _current = ContextVar('patchharbor_monitor_publication', default=None)
 
 
-def current_publication():
+def current_observation_publisher():
     return _current.get()
 
 
-class Publication:
+class LiveObservationPublisher:
     """Only bounded memory updates on producer threads; all disk I/O is optional."""
     def __init__(self, kind, **data):
         self.instance_id = str(uuid4())
@@ -165,7 +165,7 @@ class Publication:
             return
 
 
-class NullPublication:
+class NullLiveObservationPublisher:
     instance_id = None
     def update(self, **kwargs): pass
     def append(self, chunk): pass
@@ -175,16 +175,16 @@ class NullPublication:
     def close(self): pass
 
 
-def start_publication(kind, **data):
+def start_observation_publisher(kind, **data):
     try:
-        return Publication(kind, **data)
+        return LiveObservationPublisher(kind, **data)
     except Exception:
-        return NullPublication()
+        return NullLiveObservationPublisher()
 
 
 @contextmanager
 def execute_observation(session, *, automatic, dry_run, timeout):
-    publication = start_publication('execute', run_id=str(session.run_id),
+    publication = start_observation_publisher('execute', run_id=str(session.run_id),
         origin='automatic' if automatic else 'manual', dry_run=dry_run,
         requested_timeout_seconds=timeout, effective_timeout_seconds=None)
     token = _current.set(publication)
@@ -198,7 +198,7 @@ def execute_observation(session, *, automatic, dry_run, timeout):
 
 @contextmanager
 def bundle_observation(session, repository):
-    publication = start_publication('bundle', run_id=str(session.run_id), origin='manual',
+    publication = start_observation_publisher('bundle', run_id=str(session.run_id), origin='manual',
                                     dry_run=False, repository_path=str(repository))
     token = _current.set(publication)
     try:

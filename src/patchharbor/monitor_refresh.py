@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import time
-from patchharbor.monitor_query import query
+from patchharbor.monitor_query import query_monitor_snapshot
 
 
 class MonitorRefresh:
     """One bounded child per source; never repeat an in-flight query."""
-    def __init__(self, repository, exchange, *, interval=5, timeout=10, reader=query):
+    def __init__(self, repository, exchange, *, interval=5, timeout=10, reader=query_monitor_snapshot):
         self.repository, self.exchange = repository, exchange
         self.interval, self.timeout, self.reader = interval, timeout, reader
         self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix='patchharbor-monitor')
@@ -73,7 +73,7 @@ def snapshot_once(repository, exchange, timeout):
     try:
         # Discovery and each selected repository are queried once. No repeat loop.
         try:
-            discovery = query(repository, exchange, timeout, include_state=False)
+            discovery = query_monitor_snapshot(repository, exchange, timeout, include_state=False)
             refresh.discovery['value'] = discovery
             refresh.discovery['error'] = '; '.join(discovery.get('errors', [])) or None
         except Exception as exc:

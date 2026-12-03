@@ -399,8 +399,8 @@ def _run_execute_path(
             error=error,
         ), error)
 
-    from patchharbor.monitor_live import current_publication
-    publication = current_publication()
+    from patchharbor.monitor_live import current_observation_publisher
+    publication = current_observation_publisher()
     if publication is not None:
         from patchharbor.monitor_activity import declared_bundle_number
         publication.update(task_sha256=package.package_sha256,

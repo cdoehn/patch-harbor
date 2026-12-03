@@ -8,7 +8,7 @@ import pytest
 
 from patchharbor import api
 from patchharbor import monitor_query
-from patchharbor.monitor_query import query
+from patchharbor.monitor_query import query_monitor_snapshot
 from patchharbor.monitor_refresh import MonitorRefresh
 from patchharbor.monitor_session import MonitorSession, git_semantic
 from patchharbor.user_paths import registration_user_paths
@@ -78,7 +78,7 @@ def test_child_observation_timeout_stops_the_query(monkeypatch):
     monkeypatch.setattr(monitor_query, 'create_process_tree', slow)
     started = time.monotonic()
     with pytest.raises(ValueError, match='budget'):
-        query(None, None, .1)
+        query_monitor_snapshot(None, None, .1)
     assert time.monotonic() - started < 10
 
 

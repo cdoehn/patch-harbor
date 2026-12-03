@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
 import time
 
-from patchharbor.monitor_query import query_api
+from patchharbor.monitor_query import query_monitor_subprocess
 from patchharbor.monitor_overview import OverviewRefresh, attach_overview_once
 
 
@@ -38,7 +38,7 @@ class MonitorDetails:
             else:
                 source.update(key=key, value=None, error=None, due=0)
         if key == source['key'] and source['future'] is None and (force or time.monotonic() >= source['due']):
-            source['future'] = self.pool.submit(query_api, method, args, self.timeout)
+            source['future'] = self.pool.submit(query_monitor_subprocess, method, args, self.timeout)
         if key != source['key']:
             return {'artifacts': [], 'text': '', 'refreshing': True}
         return {**(source['value'] or {}), 'stale': bool(source['error']) or (source['value'] or {}).get('stale', False),
@@ -76,18 +76,18 @@ class MonitorDetails:
 def attach_once(document, session, timeout):
     document = attach_overview_once(document, timeout)
     try:
-        document['live_view'] = query_api('monitor_live', {}, timeout)
+        document['live_view'] = query_monitor_subprocess('monitor_live', {}, timeout)
     except Exception as exc:
         document['live_view'] = {'instances': [], 'errors': [str(exc)], 'stale': True}
     if session.view in ('live', 'live-logs'):
         row = session.selected_live(document)
         if row:
-            document['live_log_view'] = query_api('monitor_live', {'instance_id': row['instance_id']}, timeout)
+            document['live_log_view'] = query_monitor_subprocess('monitor_live', {'instance_id': row['instance_id']}, timeout)
     selected = session.selected(document)
     if selected and session.view in ('bundles', 'history', 'logs'):
-        document['bundle_view'] = query_api('monitor_artifacts',
+        document['bundle_view'] = query_monitor_subprocess('monitor_artifacts',
             {'repository': selected['repo_id'], 'include_archive': session.include_archive}, timeout)
         row = session.selected_artifact(document)
         if session.view == 'logs' and row and row['kind'] in ('state_bundle', 'result_bundle') and not row.get('error'):
-            document['log_view'] = query_api('monitor_log', {'path': row['path'], 'expected_sha256': row['sha256']}, timeout)
+            document['log_view'] = query_monitor_subprocess('monitor_log', {'path': row['path'], 'expected_sha256': row['sha256']}, timeout)
     return document

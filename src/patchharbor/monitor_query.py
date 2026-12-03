@@ -17,11 +17,11 @@ class BoundedBuffer(BytesIO):
         return super().write(data)
 
 
-def query(repository, exchange, timeout, *, include_state=True):
-    return query_api('monitor_snapshot', {'repository': repository, 'exchange': exchange, 'include_state': include_state}, timeout)
+def query_monitor_snapshot(repository, exchange, timeout, *, include_state=True):
+    return query_monitor_subprocess('monitor_snapshot', {'repository': repository, 'exchange': exchange, 'include_state': include_state}, timeout)
 
 
-def query_api(method, arguments, timeout):
+def query_monitor_subprocess(method, arguments, timeout):
     if method not in ('monitor_snapshot', 'monitor_artifacts', 'monitor_overview', 'monitor_log', 'monitor_live'):
         raise ValueError('unsupported observation')
     code = ('import json,sys; from patchharbor import api; '

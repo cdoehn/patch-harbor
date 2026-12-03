@@ -57,7 +57,7 @@ def operation(row, full=False):
         return 'State-Bundle · Lauf ' + short_id(value.run_id, full)
     label = package_label(dict(bundle_number=value.bundle_number,
         task_sha256=value.task_sha256, task_path=value.task_path), full)
-    return 'Result zu ' + label if value.producing_result else label
+    return 'Result zu ' + label if value.producing_reference_bundle else label
 
 
 def activity_text(row, now=None):

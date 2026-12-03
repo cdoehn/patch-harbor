@@ -36,7 +36,7 @@ class Operation:
     activity: Activity
 
     @property
-    def producing_result(self) -> bool:
+    def producing_reference_bundle(self) -> bool:
         return self.kind == 'bundle' or self.activity.code.startswith('result-')
 
 

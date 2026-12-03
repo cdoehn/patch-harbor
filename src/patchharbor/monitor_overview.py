@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import time
 
-from patchharbor.monitor_query import query_api
+from patchharbor.monitor_query import query_monitor_subprocess
 
 
 class OverviewRefresh:
@@ -35,7 +35,7 @@ class OverviewRefresh:
             if len(self.jobs) >= 2:
                 break
             if entry['future'] is None and time.monotonic() >= entry['due']:
-                entry['future'] = self.pool.submit(query_api, 'monitor_overview', {'repository': identity}, self.timeout)
+                entry['future'] = self.pool.submit(query_monitor_subprocess, 'monitor_overview', {'repository': identity}, self.timeout)
                 self.jobs.add(entry['future'])
         return {**document, 'repository_views': {key: {
             **(entry['value'] or {}), 'stale': bool(entry['error']) or bool((entry['value'] or {}).get('stale')),
@@ -50,7 +50,7 @@ def attach_overview_once(document, timeout):
     rows = [r for r in document.get('repositories', [])[:256] if r.get('exchange') and r.get('registration') == 'ok']
     def observe(row):
         try:
-            return row['repo_id'], query_api('monitor_overview', {'repository': row['repo_id']}, timeout)
+            return row['repo_id'], query_monitor_subprocess('monitor_overview', {'repository': row['repo_id']}, timeout)
         except Exception as exc:
             return row['repo_id'], {'error': str(exc), 'stale': True}
     with ThreadPoolExecutor(max_workers=2) as pool:
