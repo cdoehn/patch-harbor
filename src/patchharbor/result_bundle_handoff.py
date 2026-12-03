@@ -13,12 +13,12 @@ from patchharbor.bundle_handoff import (
 )
 from patchharbor.chat_instructions import render_chat_handoff
 from patchharbor.platform.environment import capture_runtime_environment
-from patchharbor.result_bundle_target import ResultBundleTarget
+from patchharbor.result_bundle_target import ReferenceBundleTarget
 from patchharbor.run_report import RunReport
 from patchharbor.reference_kind import kind_for_operation
 
 
-def create_result_handoff(report: RunReport, target: ResultBundleTarget, *,
+def create_reference_handoff(report: RunReport, target: ReferenceBundleTarget, *,
                           template: str | None = None, bootstrap: bytes | None = None) -> BundleHandoff:
     """Use the actually resolved repository and the revalidated output target."""
     context = report.context

@@ -13,7 +13,7 @@ MAX_RESULT_FILES = 250_000
 RESULT_AUXILIARY_ENTRIES = 11
 
 
-class ResultSnapshotLimitError(ValueError):
+class ReferenceSnapshotLimitError(ValueError):
     """A complete snapshot exceeds the supported repository-file count."""
 
     def __init__(self, actual: int) -> None:
@@ -25,10 +25,10 @@ class ResultSnapshotLimitError(ValueError):
         )
 
 
-def check_result_file_count(base_count: int, untracked_count: int) -> None:
+def check_reference_file_count(base_count: int, untracked_count: int) -> None:
     actual = base_count + untracked_count
     if exceeds_bundle_limit(actual, MAX_RESULT_FILES):
-        raise ResultSnapshotLimitError(actual)
+        raise ReferenceSnapshotLimitError(actual)
 
 
 @dataclass(frozen=True, slots=True)

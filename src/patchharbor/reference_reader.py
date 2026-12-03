@@ -32,7 +32,7 @@ from patchharbor.platform.filesystem import (
 )
 from patchharbor.progress import activity
 from patchharbor.repository_paths import RepositoryRelativePath, validate_repository_paths
-from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy, check_result_file_count
+from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy, check_reference_file_count
 from patchharbor.run_report import PrimaryResult, PrimaryResultKind
 from patchharbor.state_fingerprint import state_fingerprint_digest
 from patchharbor.zip_payloads import InvalidZipArchiveError, NotZipArchiveError, ZipPayloadError, read_zip_payload_bytes
@@ -385,7 +385,7 @@ def _parse_reference_payloads(payloads: tuple[BundlePayload, ...], *,
     repository_paths = []
     _require(type(manifest["base_entries"]) is list and type(manifest["untracked_entries"]) is list,
              "invalid result inventory")
-    check_result_file_count(len(manifest["base_entries"]), len(manifest["untracked_entries"]))
+    check_reference_file_count(len(manifest["base_entries"]), len(manifest["untracked_entries"]))
     for kind in ("base", "untracked"):
         entries = manifest[kind + "_entries"]
         _require(type(entries) is list, "invalid result inventory")

@@ -12,7 +12,7 @@ from patchharbor.exit_status import ExitCode, exit_code_for_error
 from patchharbor.errors import PatchHarborError
 from patchharbor.models import GitObjectFormat, GitObjectId
 from patchharbor.repository_bundle_snapshot import build_repository_bundle_snapshot
-from patchharbor.result_bundle_writer import write_result_bundle
+from patchharbor.result_bundle_writer import write_reference_bundle
 from tests.run_report_support import successful_bundle_run_report
 
 
@@ -86,7 +86,7 @@ def test_snapshot_bytes_drive_manifest_and_zip_in_canonical_order(
 
     destination = tmp_path / "result.zip"
     with destination.open("xb") as bundle_file:
-        write_result_bundle(
+        write_reference_bundle(
             bundle_file,
             manifest={},
             context_document={},

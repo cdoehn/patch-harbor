@@ -8,7 +8,7 @@ from patchharbor.bundle_limits import exceeds_bundle_limit
 from patchharbor.errors import FailureReason, PatchHarborError
 from patchharbor.bundle_paths import BundlePathError
 from patchharbor.json_document import parse_json_document
-from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, MAX_RESULT_FILES, ResourcePolicy, ResultSnapshotLimitError
+from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, MAX_RESULT_FILES, ResourcePolicy, ReferenceSnapshotLimitError
 from patchharbor.reference_reader import capture_reference_payloads
 from patchharbor.runtime_profile import RuntimeLimitError
 from patchharbor.snapshot_budget import SnapshotBudget
@@ -26,7 +26,7 @@ def read_reference_snapshot(path: Path, *, expected_sha256: str | None = None,
         cause: BaseException | None = exc
         code = SnapshotErrorCode.INVALID_REFERENCE
         while cause is not None:
-            if isinstance(cause, (ZipResourceLimitError, FileReadLimitExceeded, ResultSnapshotLimitError, RuntimeLimitError)):
+            if isinstance(cause, (ZipResourceLimitError, FileReadLimitExceeded, ReferenceSnapshotLimitError, RuntimeLimitError)):
                 code = SnapshotErrorCode.RESOURCE_LIMIT
                 break
             if isinstance(cause, BundlePathError) or (isinstance(cause, PatchHarborError)

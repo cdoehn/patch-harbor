@@ -16,7 +16,7 @@ from patchharbor.platform.filesystem import FileChangedDuringRead, FileReadLimit
 from patchharbor.registry import load_registry
 from patchharbor.repository_state import repository_context_from_snapshot
 from patchharbor.result_bundle import _registered_identity
-from patchharbor.resource_policy import ResultSnapshotLimitError
+from patchharbor.resource_policy import ReferenceSnapshotLimitError
 from patchharbor.runtime_profile import RuntimeLimitError
 from patchharbor.safe_capture import safe_repository, safe_snapshot
 from patchharbor.safe_export_paths import BoundDirectory
@@ -36,7 +36,7 @@ def converted_error(exc: BaseException, *, writing=False) -> SafeExportError:
         if isinstance(cause, FileChangedDuringRead):
             code = SafeExportErrorCode.STALE
             break
-        if isinstance(cause, (FileReadLimitExceeded, ResultSnapshotLimitError, ZipResourceLimitError, RuntimeLimitError)):
+        if isinstance(cause, (FileReadLimitExceeded, ReferenceSnapshotLimitError, ZipResourceLimitError, RuntimeLimitError)):
             code = SafeExportErrorCode.RESOURCE_LIMIT
             break
         if isinstance(cause, OSError):

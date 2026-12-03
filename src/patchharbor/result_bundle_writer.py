@@ -14,7 +14,7 @@ from patchharbor.json_document import serialize_json_document
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
 from patchharbor.run_report import RunReport
 from patchharbor.result_resources import ResultRuntimePayload
-from patchharbor.resource_policy import ResultSnapshotLimitError, check_result_file_count
+from patchharbor.resource_policy import ReferenceSnapshotLimitError, check_reference_file_count
 
 
 def _zip_info(name: str, *, executable: bool = False) -> zipfile.ZipInfo:
@@ -41,7 +41,7 @@ def _write_entry(
     activity("BUNDLE-ZIP", f"Written: {name}", "success")
 
 
-def write_result_bundle(
+def write_reference_bundle(
     destination: BinaryIO,
     *,
     manifest: dict[str, object],
@@ -54,8 +54,8 @@ def write_result_bundle(
 ) -> None:
     """Write one captured State or Result Bundle to a caller-owned binary stream."""
     try:
-        check_result_file_count(len(snapshot.base_entries), len(snapshot.untracked_entries))
-    except ResultSnapshotLimitError as exc:
+        check_reference_file_count(len(snapshot.base_entries), len(snapshot.untracked_entries))
+    except ReferenceSnapshotLimitError as exc:
         raise result_bundle_error(str(exc)) from exc
     if run_report.execution_present != (execution_log is not None):
         raise result_bundle_error(

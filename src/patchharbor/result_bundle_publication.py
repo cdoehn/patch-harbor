@@ -35,13 +35,13 @@ from patchharbor.result_verification import ResultVerification
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
 from patchharbor.reference_reader import read_reference
 from patchharbor.run_report import RunReport, RunSession
-from patchharbor.result_bundle_writer import write_result_bundle
+from patchharbor.result_bundle_writer import write_reference_bundle
 from patchharbor.result_resources import ResultRuntimePayload
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
 
 
 @dataclass(frozen=True)
-class ResultBundlePublication:
+class ReferenceBundlePublication:
     """The temporary and final names of one same-directory publication."""
 
     temporary_path: Path
@@ -69,7 +69,7 @@ class PublicationDurability:
 
 
 @dataclass(frozen=True)
-class PublishedResultBundle:
+class PublishedReferenceBundle:
     """One atomically published reference bundle and its sync observations."""
 
     path: Path
@@ -89,29 +89,29 @@ def reference_bundle_filename(
     )
 
 
-def prepare_result_bundle_publication(
+def prepare_reference_bundle_publication(
     final_path: Path,
     *,
     run_id: UUID,
-) -> ResultBundlePublication:
+) -> ReferenceBundlePublication:
     """Model both names before any bundle bytes are written."""
     temporary_path = final_path.with_name(
         f".{final_path.name}.{run_id}.tmp"
     )
-    return ResultBundlePublication(
+    return ReferenceBundlePublication(
         temporary_path=temporary_path,
         final_path=final_path,
     )
 
 
-def reserve_result_bundle_publication(
+def reserve_reference_bundle_publication(
     final_path: Path,
     *,
     run_id: UUID,
-) -> ResultBundlePublication:
+) -> ReferenceBundlePublication:
     """Exclusively reserve the same-directory temporary path for a later run."""
     activity("RESERVE", f"Reserve Result destination: {final_path}")
-    publication = prepare_result_bundle_publication(
+    publication = prepare_reference_bundle_publication(
         final_path,
         run_id=run_id,
     )
@@ -129,7 +129,7 @@ def reserve_result_bundle_publication(
         raise result_bundle_error(
             "cannot reserve the reference bundle temporary path"
         ) from exc
-    return ResultBundlePublication(
+    return ReferenceBundlePublication(
         temporary_path=publication.temporary_path,
         final_path=publication.final_path,
         reservation_stat=reservation_stat,
@@ -195,8 +195,8 @@ def _remove_owned_temporary_file(
         pass
 
 
-def release_result_bundle_publication(
-    publication: ResultBundlePublication,
+def release_reference_bundle_publication(
+    publication: ReferenceBundlePublication,
 ) -> None:
     """Release one unused reservation without touching another process' file."""
     _remove_owned_temporary_file(
@@ -223,7 +223,7 @@ def _verify_reference_bundle(path: Path, *, execution_present: bool,
 
 @contextmanager
 def _publication_destination(
-    publication: ResultBundlePublication,
+    publication: ReferenceBundlePublication,
     directory_guard=None,
 ) -> Iterator[tuple[BinaryIO, os.stat_result]]:
     stream: BinaryIO | None = None
@@ -275,8 +275,8 @@ def _publication_destination(
             stream.close()
 
 
-def publish_result_bundle(
-    publication: ResultBundlePublication,
+def publish_reference_bundle(
+    publication: ReferenceBundlePublication,
     *,
     manifest: dict[str, object],
     context_document: dict[str, object],
@@ -288,7 +288,7 @@ def publish_result_bundle(
     runtime: ResultRuntimePayload | None = None,
     directory_guard=None,
     before_atomic_publish: Callable[[], None] | None = None,
-) -> PublishedResultBundle:
+) -> PublishedReferenceBundle:
     """Write, verify, best-effort sync, and atomically publish one bundle."""
     activity("PUBLISH", f"Prepare atomic Result publication: {publication.final_path}", "heading")
     owned_stat = publication.reservation_stat
@@ -320,7 +320,7 @@ def publish_result_bundle(
         ):
             owned_stat = destination_stat
             owned_token = None
-            write_result_bundle(
+            write_reference_bundle(
                 destination,
                 manifest=manifest,
                 context_document=context_document,
@@ -383,7 +383,7 @@ def publish_result_bundle(
             publication.final_path.parent
         )
         activity("PUBLISH", f"{kind_for_operation(run_report.operation).label} Bundle published: {publication.final_path}", "success")
-        return PublishedResultBundle(
+        return PublishedReferenceBundle(
             path=publication.final_path,
             durability=PublicationDurability(
                 temporary_file=verification.file_sync,

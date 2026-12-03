@@ -19,7 +19,7 @@ from patchharbor.models import GitObjectFormat, GitObjectId
 from patchharbor.pyz_artifact import PyzArtifact
 from patchharbor.result_bundle import _context_document, _manifest_document
 from patchharbor.repository_bundle_snapshot import build_repository_bundle_snapshot
-from patchharbor.result_bundle_writer import write_result_bundle
+from patchharbor.result_bundle_writer import write_reference_bundle
 from patchharbor.reference_reader import read_reference, parse_reference_payloads, reference_member_path
 from patchharbor.result_resources import runtime_payload, runtime_fits
 from patchharbor.run_report import PrimaryResult, RunOperation
@@ -62,8 +62,8 @@ def publication_inputs(tmp_path, count):
 def test_real_publication_and_reference_accept_snapshot_capacity(tmp_path, monkeypatch, count):
     path, arguments = publication_inputs(tmp_path, count)
     assert runtime_fits(arguments['runtime'], **{k: v for k, v in arguments.items() if k != 'runtime'})
-    destination = publication.prepare_result_bundle_publication(path, run_id=arguments['run_report'].timing.run_id)
-    publication.publish_result_bundle(destination, **arguments)
+    destination = publication.prepare_reference_bundle_publication(path, run_id=arguments['run_report'].timing.run_id)
+    publication.publish_reference_bundle(destination, **arguments)
     assert not destination.temporary_path.exists()
     facts, digest = read_reference(path)
     assert facts.primary_result.success
@@ -92,22 +92,22 @@ def test_real_publication_and_reference_accept_snapshot_capacity(tmp_path, monke
 
 
 def test_over_capacity_is_rejected_before_writer_opens_destination(tmp_path):
-    policy.check_result_file_count(249_999, 1)
-    with pytest.raises(policy.ResultSnapshotLimitError) as caught:
-        policy.check_result_file_count(250_000, 1)
+    policy.check_reference_file_count(249_999, 1)
+    with pytest.raises(policy.ReferenceSnapshotLimitError) as caught:
+        policy.check_reference_file_count(250_000, 1)
     assert (caught.value.actual, caught.value.limit) == (250_001, 250_000)
     # No filesystem tree or blob capture is needed to reject an oversized inventory.
     oversized = (None,) * 250_001
     with pytest.raises(PatchHarborError) as caught:
         build_repository_bundle_snapshot(base_entries=oversized, untracked_entries=(),
                                      staged_patch=b'', unstaged_patch=b'')
-    assert isinstance(caught.value.__cause__, policy.ResultSnapshotLimitError)
+    assert isinstance(caught.value.__cause__, policy.ReferenceSnapshotLimitError)
     _, arguments = publication_inputs(tmp_path, 0)
     arguments['snapshot'] = replace(arguments['snapshot'], base_entries=oversized)
     output = BytesIO()
     with pytest.raises(PatchHarborError) as caught:
-        write_result_bundle(output, **arguments)
-    assert isinstance(caught.value.__cause__, policy.ResultSnapshotLimitError)
+        write_reference_bundle(output, **arguments)
+    assert isinstance(caught.value.__cause__, policy.ReferenceSnapshotLimitError)
     assert output.getvalue() == b''
 
 
@@ -119,7 +119,7 @@ def test_reader_rejects_snapshot_over_capacity_before_inventory_expansion():
     with ZipFile(output, 'w') as archive:
         for name, raw in files.items(): archive.writestr(name, raw)
     payloads = read_zip_payload_bytes(output.getvalue(), path_normalizer=reference_member_path)
-    with pytest.raises(policy.ResultSnapshotLimitError) as caught:
+    with pytest.raises(policy.ReferenceSnapshotLimitError) as caught:
         parse_reference_payloads(payloads)
     assert caught.value.resource == 'result_snapshot_files'
     assert caught.value.actual == 250_001 and caught.value.limit == 250_000
@@ -128,7 +128,7 @@ def test_reader_rejects_snapshot_over_capacity_before_inventory_expansion():
 def test_publication_preserves_typed_limit_and_never_waits(tmp_path, monkeypatch):
     from uuid import UUID
     path = tmp_path / 'result.zip'
-    destination = publication.prepare_result_bundle_publication(path, run_id=UUID(int=123))
+    destination = publication.prepare_reference_bundle_publication(path, run_id=UUID(int=123))
     original = publication.read_reference
     def read(*args, **kwargs):
         return original(*args, **kwargs, resource_policy=replace(policy.DEFAULT_RESOURCE_POLICY, max_zip_entries=8))

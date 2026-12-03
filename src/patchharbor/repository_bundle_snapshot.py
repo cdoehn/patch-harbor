@@ -8,7 +8,7 @@ from hashlib import sha256
 
 from patchharbor.errors import result_bundle_error
 from patchharbor.models import GitObjectId
-from patchharbor.resource_policy import ResultSnapshotLimitError, check_result_file_count
+from patchharbor.resource_policy import ReferenceSnapshotLimitError, check_reference_file_count
 from patchharbor.repository_paths import (
     RepositoryRelativePath,
     validate_repository_paths,
@@ -37,7 +37,7 @@ def _content_size(content: bytes | memoryview) -> int:
 
 
 @dataclass(frozen=True)
-class ResultBaseEntry:
+class ReferenceBaseEntry:
     """One committed file shared by the manifest and ZIP writer."""
 
     path: RepositoryRelativePath
@@ -58,7 +58,7 @@ class ResultBaseEntry:
 
 
 @dataclass(frozen=True)
-class ResultUntrackedEntry:
+class ReferenceUntrackedEntry:
     """One untracked file shared by the manifest and ZIP writer."""
 
     path: RepositoryRelativePath
@@ -85,10 +85,10 @@ class ResultUntrackedEntry:
 class RepositoryBundleSnapshot:
     """One immutable set of bytes used for manifest and ZIP generation."""
 
-    base_entries: tuple[ResultBaseEntry, ...]
+    base_entries: tuple[ReferenceBaseEntry, ...]
     staged_patch: bytes
     unstaged_patch: bytes
-    untracked_entries: tuple[ResultUntrackedEntry, ...]
+    untracked_entries: tuple[ReferenceUntrackedEntry, ...]
 
     def manifest_entries(self) -> dict[str, list[dict[str, object]]]:
         """Return canonically ordered manifest arrays from captured entries."""
@@ -132,8 +132,8 @@ def build_repository_bundle_snapshot(
     raw_base_entries = tuple(base_entries)
     raw_untracked_entries = tuple(untracked_entries)
     try:
-        check_result_file_count(len(raw_base_entries), len(raw_untracked_entries))
-    except ResultSnapshotLimitError as exc:
+        check_reference_file_count(len(raw_base_entries), len(raw_untracked_entries))
+    except ReferenceSnapshotLimitError as exc:
         raise result_bundle_error(str(exc)) from exc
     base_paths = tuple(entry[0] for entry in raw_base_entries)
     untracked_paths = tuple(entry[0] for entry in raw_untracked_entries)
@@ -149,7 +149,7 @@ def build_repository_bundle_snapshot(
     materialized_base = tuple(
         sorted(
             (
-                ResultBaseEntry(
+                ReferenceBaseEntry(
                     path=paths_by_bytes[path],
                     git_mode=_canonical_mode(mode),
                     object_id=object_id,
@@ -163,7 +163,7 @@ def build_repository_bundle_snapshot(
     materialized_untracked = tuple(
         sorted(
             (
-                ResultUntrackedEntry(
+                ReferenceUntrackedEntry(
                     path=paths_by_bytes[path],
                     mode=_canonical_mode(mode),
                     content=content,

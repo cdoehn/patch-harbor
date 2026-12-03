@@ -32,7 +32,7 @@ class ArchiveEvidence:
     receipt: ExecuteReceipt | None = None
 
 
-def _result_evidence(payloads: tuple[BundlePayload, ...]) -> ArchiveEvidence:
+def _reference_evidence(payloads: tuple[BundlePayload, ...]) -> ArchiveEvidence:
     try:
         facts = parse_reference_payloads(payloads)
     except OverflowError as exc:
@@ -63,6 +63,6 @@ def parse_archive_evidence(content: bytes, path: Path) -> ArchiveEvidence:
     if "manifest.json" in files and "task.json" in files:
         raise ValueError("ambiguous bundle kind")
     if "manifest.json" in files:
-        return _result_evidence(payloads)
+        return _reference_evidence(payloads)
     package = resolve_task_payloads(payloads, package_path=path, resource_policy=DEFAULT_RESOURCE_POLICY)
     return ArchiveEvidence("task_bundle", ExchangeTaskSelection.from_manifest(package.manifest))

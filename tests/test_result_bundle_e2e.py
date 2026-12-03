@@ -1001,11 +1001,11 @@ def test_manual_bundle_leaves_no_published_or_temporary_file_after_failure(
 
         monkeypatch.setattr(
             result_bundle_publication_module,
-            "write_result_bundle",
+            "write_reference_bundle",
             write_incomplete,
         )
     else:
-        original_write = result_bundle_publication_module.write_result_bundle
+        original_write = result_bundle_publication_module.write_reference_bundle
         def write_bad_crc(destination: BinaryIO, **options: object) -> None:
             buffer = BytesIO()
             original_write(buffer, **options)
@@ -1018,7 +1018,7 @@ def test_manual_bundle_leaves_no_published_or_temporary_file_after_failure(
             destination.write(raw)
         monkeypatch.setattr(
             result_bundle_publication_module,
-            "write_result_bundle",
+            "write_reference_bundle",
             write_bad_crc,
         )
 
@@ -1237,7 +1237,7 @@ def test_manual_bundle_holds_and_releases_lock_when_publication_fails(
 
     monkeypatch.setattr(
         result_bundle_publication_module,
-        "write_result_bundle",
+        "write_reference_bundle",
         fail_while_probing,
     )
 

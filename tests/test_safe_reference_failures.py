@@ -99,10 +99,10 @@ def test_stale_or_forged_plan_cannot_authorize_a_new_boundary(tmp_path,monkeypat
 
 def test_source_change_after_capture_does_not_publish_mixed_result(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output)
-    original=safe_export.capture_safe_result;changed=[]
+    original=safe_export.capture_safe_reference;changed=[]
     def capture(*args):
         result=original(*args);(repo/'tracked.txt').write_bytes(b'concurrent external write\n');changed.append(source_bytes(repo));return result
-    monkeypatch.setattr(safe_export,'capture_safe_result',capture)
+    monkeypatch.setattr(safe_export,'capture_safe_reference',capture)
     with pytest.raises(api.SafeExportError) as caught:api.bundle(repo,capture_mode='safe',export_plan=plan)
     assert caught.value.code is api.SafeExportErrorCode.STALE
     assert source_bytes(repo)==changed[0] and not list(output.glob('*.zip'))
@@ -111,13 +111,13 @@ def test_source_change_after_capture_does_not_publish_mixed_result(tmp_path,monk
 
 def test_late_destination_collision_preserves_foreign_bytes(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output)
-    before=source_bytes(repo);publish=safe_export.publish_result_bundle;foreign=[]
+    before=source_bytes(repo);publish=safe_export.publish_reference_bundle;foreign=[]
     def colliding(publication,**kwargs):
         callback=kwargs['before_atomic_publish']
         def collision():
             callback();path=output/publication.final_path.name;path.write_bytes(b'foreign occupant');foreign.append(path)
         return publish(publication,**{**kwargs,'before_atomic_publish':collision})
-    monkeypatch.setattr(safe_export,'publish_result_bundle',colliding)
+    monkeypatch.setattr(safe_export,'publish_reference_bundle',colliding)
     with pytest.raises(api.SafeExportError):api.bundle(repo,capture_mode='safe',export_plan=plan)
     assert len(foreign)==1 and foreign[0].read_bytes()==b'foreign occupant'
     assert source_bytes(repo)==before
@@ -125,13 +125,13 @@ def test_late_destination_collision_preserves_foreign_bytes(tmp_path,monkeypatch
 
 def test_directory_swap_during_publication_cannot_write_into_source(tmp_path,monkeypatch):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output)
-    before=source_bytes(repo);publish=safe_export.publish_result_bundle
+    before=source_bytes(repo);publish=safe_export.publish_reference_bundle
     def swapped(publication,**kwargs):
         callback=kwargs['before_atomic_publish']
         def swap():
             callback();output.rename(tmp_path/'moved-output');output.symlink_to(repo,target_is_directory=True)
         return publish(publication,**{**kwargs,'before_atomic_publish':swap})
-    monkeypatch.setattr(safe_export,'publish_result_bundle',swapped)
+    monkeypatch.setattr(safe_export,'publish_reference_bundle',swapped)
     with pytest.raises(api.SafeExportError) as caught:api.bundle(repo,capture_mode='safe',export_plan=plan)
     assert caught.value.code is api.SafeExportErrorCode.STALE
     assert source_bytes(repo)==before and not list((tmp_path/'moved-output').glob('*.zip'))
@@ -165,7 +165,7 @@ def test_cleanup_failure_reports_the_actually_published_result(tmp_path,monkeypa
 def test_interrupt_before_publication_keeps_source_and_error_evidence(tmp_path,monkeypatch,interrupt):
     repo,exchange,output=host(tmp_path,monkeypatch);plan=api.prepare_reference_export(repo,output_directory=output);before=source_bytes(repo)
     def abort(*args):raise interrupt()
-    monkeypatch.setattr(safe_export,'capture_safe_result',abort)
+    monkeypatch.setattr(safe_export,'capture_safe_reference',abort)
     with pytest.raises(api.SafeExportError) as caught:api.bundle(repo,capture_mode='safe',export_plan=plan)
     assert caught.value.code is api.SafeExportErrorCode.INTERRUPTED
     assert source_bytes(repo)==before and not list(output.glob('*.zip'))
@@ -179,12 +179,12 @@ import sys
 from pathlib import Path
 from threading import Event
 from patchharbor import api, result_bundle_publication as publication
-original=publication.write_result_bundle
+original=publication.write_reference_bundle
 def paused(*args,**kwargs):
     original(*args,**kwargs)
     print('staged',flush=True)
     Event().wait(120)
-publication.write_result_bundle=paused
+publication.write_reference_bundle=paused
 repo,output=map(Path,sys.argv[1:])
 plan=api.prepare_reference_export(repo,output_directory=output)
 api.bundle(repo,capture_mode='safe',export_plan=plan)

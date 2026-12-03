@@ -30,7 +30,7 @@ from patchharbor.platform.paths import (
 
 
 @dataclass(frozen=True, slots=True)
-class ResultBundleTarget:
+class ReferenceBundleTarget:
     """One physically resolved output directory and final bundle path."""
 
     directory: Path
@@ -86,7 +86,7 @@ def _require_directory(path: Path) -> None:
         raise result_bundle_error("reference bundle path is not a directory")
 
 
-def _requested_result_directory(
+def _resolve_reference_output_directory(
     requested_directory: Path | None,
     paths: RepositoryConfigurationPaths,
 ) -> tuple[Path, bool, str, Path | None]:
@@ -100,15 +100,15 @@ def _requested_result_directory(
     return configuration.exchange_directory, True, configuration.bundle_suffix, configuration.exchange_directory
 
 
-def prepare_result_bundle_target(
+def prepare_reference_bundle_target(
     requested_directory: Path | None,
     snapshot: RegistrySnapshot,
     paths: RepositoryConfigurationPaths,
     *,
     filename: str,
-) -> ResultBundleTarget:
+) -> ReferenceBundleTarget:
     """Resolve output using only the target repository's local settings."""
-    directory_request, uses_exchange_directory, bundle_suffix, exchange_directory = _requested_result_directory(
+    directory_request, uses_exchange_directory, bundle_suffix, exchange_directory = _resolve_reference_output_directory(
         requested_directory,
         paths,
     )
@@ -145,7 +145,7 @@ def prepare_result_bundle_target(
                 snapshot,
                 directory_must_exist=True,
             )
-        return ResultBundleTarget(
+        return ReferenceBundleTarget(
             directory=directory,
             final_path=directory / append_bundle_suffix(filename, bundle_suffix),
             uses_exchange_directory=uses_exchange_directory,
@@ -161,8 +161,8 @@ def prepare_result_bundle_target(
         ) from exc
 
 
-def revalidate_result_bundle_target(
-    target: ResultBundleTarget,
+def revalidate_reference_bundle_target(
+    target: ReferenceBundleTarget,
     snapshot: RegistrySnapshot,
 ) -> None:
     """Reject a target whose physical directory or configuration changed."""

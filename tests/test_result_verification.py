@@ -68,7 +68,7 @@ def test_all_attempts_exhausted_preserve_safe_diagnostics(destination, sleeps, m
 
 @pytest.mark.parametrize("fault", ["nonzip", "crc", "manifest", "inventory", "binding", "handoff", "resource"])
 def test_integrity_failures_never_retry(destination, sleeps, monkeypatch, fault):
-    original_write = writer.write_result_bundle
+    original_write = writer.write_reference_bundle
     calls = []
     def corrupt(stream, **kwargs):
         buffer = BytesIO()
@@ -102,7 +102,7 @@ def test_integrity_failures_never_retry(destination, sleeps, monkeypatch, fault)
         if fault == "resource":
             kwargs["resource_policy"] = replace(DEFAULT_RESOURCE_POLICY, warning_bytes=1, max_input_artifact_bytes=1)
         return original_read(*args, **kwargs)
-    monkeypatch.setattr(publication, "write_result_bundle", corrupt)
+    monkeypatch.setattr(publication, "write_reference_bundle", corrupt)
     monkeypatch.setattr(publication, "read_reference", read)
     with pytest.raises(PatchHarborError):
         _publish(destination)

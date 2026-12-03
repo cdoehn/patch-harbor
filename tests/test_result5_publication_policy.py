@@ -8,7 +8,7 @@ from patchharbor import result_bundle_writer as writer, reference_reader as read
 from patchharbor import result_resources as resources, result_verification as verification
 from patchharbor.platform.filesystem import FileChangedDuringRead
 from tests.result_publication_support import _publish
-from patchharbor.result_bundle_publication import prepare_result_bundle_publication
+from patchharbor.result_bundle_publication import prepare_reference_bundle_publication
 from uuid import UUID
 from tests.result_pyz_support import artifact
 
@@ -18,7 +18,7 @@ from tests.result_pyz_support import artifact
 def test_new_runtime_states_keep_typed_retry_and_hash_publication_boundary(tmp_path,monkeypatch,artifact,state,fault):
     payload=resources.runtime_payload(artifact if state=='embedded' else None,
                                       reason=None if state=='embedded' else 'source_not_prepared')
-    target=prepare_result_bundle_publication(tmp_path/'result.zip',run_id=UUID('12345678-1234-4234-8234-123456789abc'))
+    target=prepare_reference_bundle_publication(tmp_path/'result.zip',run_id=UUID('12345678-1234-4234-8234-123456789abc'))
     sleeps=[];captures=[];published=[]
     monkeypatch.setattr(verification,'sleep',sleeps.append)
     monkeypatch.setattr(verification,'publication_wait_budget',lambda path:300)

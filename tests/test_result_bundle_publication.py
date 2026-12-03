@@ -13,7 +13,7 @@ import patchharbor.result_bundle_publication as publication_module
 from patchharbor.exit_status import ExitCode, exit_code_for_error
 from patchharbor.errors import PatchHarborError
 from patchharbor.platform.filesystem import FileSystemOperationError
-from patchharbor.result_bundle_publication import ResultBundlePublication, prepare_result_bundle_publication, release_result_bundle_publication, reserve_result_bundle_publication, reference_bundle_filename
+from patchharbor.result_bundle_publication import ReferenceBundlePublication, prepare_reference_bundle_publication, release_reference_bundle_publication, reserve_reference_bundle_publication, reference_bundle_filename
 from patchharbor.run_report import RunSession
 from tests.result_publication_support import _publish
 
@@ -33,7 +33,7 @@ def test_result_bundle_filename_starts_with_repository_and_uses_short_run_id() -
 
 def _publish_empty_bundle(final_path: Path) -> None:
     _publish(
-        prepare_result_bundle_publication(
+        prepare_reference_bundle_publication(
             final_path,
             run_id=UUID("12345678-1234-4234-8234-123456789abc"),
         )
@@ -44,7 +44,7 @@ def test_publication_preserves_a_temporary_file_it_did_not_create(
     tmp_path: Path,
 ) -> None:
     final_path = tmp_path / "result.zip"
-    publication = prepare_result_bundle_publication(
+    publication = prepare_reference_bundle_publication(
         final_path,
         run_id=UUID("12345678-1234-4234-8234-123456789abc"),
     )
@@ -63,7 +63,7 @@ def test_publication_cleans_its_temporary_zip_after_replace_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     final_path = tmp_path / "result.zip"
-    publication = prepare_result_bundle_publication(
+    publication = prepare_reference_bundle_publication(
         final_path,
         run_id=UUID("12345678-1234-4234-8234-123456789abc"),
     )
@@ -90,7 +90,7 @@ def test_reserved_publication_uses_and_consumes_owned_temporary_path(
     tmp_path: Path,
 ) -> None:
     final_path = tmp_path / "result.zip"
-    publication = reserve_result_bundle_publication(
+    publication = reserve_reference_bundle_publication(
         final_path,
         run_id=UUID("12345678-1234-4234-8234-123456789abc"),
     )
@@ -103,7 +103,7 @@ def test_reserved_publication_uses_and_consumes_owned_temporary_path(
 
     assert final_path.is_file()
     assert not publication.temporary_path.exists()
-    release_result_bundle_publication(publication)
+    release_reference_bundle_publication(publication)
     assert final_path.is_file()
 
 
@@ -111,7 +111,7 @@ def test_reserved_publication_never_overwrites_a_replaced_temporary_file(
     tmp_path: Path,
 ) -> None:
     final_path = tmp_path / "result.zip"
-    publication = reserve_result_bundle_publication(
+    publication = reserve_reference_bundle_publication(
         final_path,
         run_id=UUID("12345678-1234-4234-8234-123456789abc"),
     )
@@ -124,14 +124,14 @@ def test_reserved_publication_never_overwrites_a_replaced_temporary_file(
     assert exit_code_for_error(captured.value) == ExitCode.RESULT_BUNDLE_ERROR
     assert publication.temporary_path.read_bytes() == b"replacement"
     assert not final_path.exists()
-    release_result_bundle_publication(publication)
+    release_reference_bundle_publication(publication)
     assert publication.temporary_path.read_bytes() == b"replacement"
 
 
 def test_result_digest_is_pinned_before_atomic_publication(tmp_path: Path) -> None:
     from hashlib import sha256
     final_path = tmp_path / "result.zip"
-    publication = prepare_result_bundle_publication(final_path, run_id=UUID("12345678-1234-4234-8234-123456789abc"))
+    publication = prepare_reference_bundle_publication(final_path, run_id=UUID("12345678-1234-4234-8234-123456789abc"))
     observed = []
     def pin(digest):
         assert publication.temporary_path.is_file()
@@ -147,7 +147,7 @@ def test_receipt_failure_or_late_edit_never_publishes_success(tmp_path: Path, fa
     from patchharbor.exit_status import ExitCode, exit_code_for_error
     from patchharbor.errors import task_bundle_error
     final_path = tmp_path / "result.zip"
-    publication = prepare_result_bundle_publication(final_path, run_id=UUID("12345678-1234-4234-8234-123456789abc"))
+    publication = prepare_reference_bundle_publication(final_path, run_id=UUID("12345678-1234-4234-8234-123456789abc"))
     def pin(_digest):
         if failure == "write-error":
             raise task_bundle_error("simulated receipt write failure")

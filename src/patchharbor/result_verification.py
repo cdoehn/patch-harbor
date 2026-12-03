@@ -8,7 +8,7 @@ from patchharbor.errors import ErrorKind, FailureReason, PatchHarborError
 from patchharbor.platform.cifs import publication_wait_budget
 from patchharbor.platform.filesystem import FileChangedDuringRead, MetadataSyncStatus
 from patchharbor.progress import activity
-from patchharbor.resource_policy import ResultSnapshotLimitError
+from patchharbor.resource_policy import ReferenceSnapshotLimitError
 from patchharbor.zip_payloads import ZipResourceLimitError
 
 
@@ -44,12 +44,12 @@ def _read_failure(error: BaseException) -> FileChangedDuringRead | None:
     return None
 
 
-def _limit_failure(error: BaseException) -> ZipResourceLimitError | ResultSnapshotLimitError | None:
+def _limit_failure(error: BaseException) -> ZipResourceLimitError | ReferenceSnapshotLimitError | None:
     """Preserve a typed budget failure through explicit publication wrappers."""
     seen: set[int] = set()
     while id(error) not in seen:
         seen.add(id(error))
-        if isinstance(error, (ZipResourceLimitError, ResultSnapshotLimitError)):
+        if isinstance(error, (ZipResourceLimitError, ReferenceSnapshotLimitError)):
             return error
         if not isinstance(error, PatchHarborError) or error.__cause__ is None:
             break

@@ -35,15 +35,15 @@ from patchharbor.repository_state import (
     repository_context_from_snapshot,
 )
 from patchharbor.result_bundle_publication import (
-    ResultBundlePublication,
-    release_result_bundle_publication,
-    reserve_result_bundle_publication,
+    ReferenceBundlePublication,
+    release_reference_bundle_publication,
+    reserve_reference_bundle_publication,
     reference_bundle_filename,
 )
 from patchharbor.result_bundle_target import (
-    ResultBundleTarget,
-    prepare_result_bundle_target,
-    revalidate_result_bundle_target,
+    ReferenceBundleTarget,
+    prepare_reference_bundle_target,
+    revalidate_reference_bundle_target,
 )
 from patchharbor.run_report import RunSession
 from patchharbor.user_paths import registration_user_paths
@@ -59,8 +59,8 @@ class SafeResolvedRepository:
     repository_lock_path: Path
     registry_snapshot: RegistrySnapshot
     context: RepositoryContext
-    result_target: ResultBundleTarget
-    result_publication: ResultBundlePublication
+    result_target: ReferenceBundleTarget
+    result_publication: ReferenceBundlePublication
 
     def __post_init__(self) -> None:
         if self.context.repository_path != self.repository:
@@ -143,7 +143,7 @@ def safely_resolved_repository(
                 initial_registry,
                 manifest.repo_id,
             )
-            target = prepare_result_bundle_target(
+            target = prepare_reference_bundle_target(
                 output_directory,
                 initial_registry,
                 configuration_paths_for_id(manifest.repo_id, initial_registry),
@@ -152,12 +152,12 @@ def safely_resolved_repository(
                     repository_name=expected_repository.value.name, kind=ReferenceBundleKind.RESULT,
                 ),
             )
-            publication = reserve_result_bundle_publication(
+            publication = reserve_reference_bundle_publication(
                 target.final_path,
                 run_id=session.run_id,
             )
             repository_scope.callback(
-                release_result_bundle_publication,
+                release_reference_bundle_publication,
                 publication,
             )
 
@@ -186,7 +186,7 @@ def safely_resolved_repository(
                 locked_path,
                 manifest.repo_id,
             )
-            revalidate_result_bundle_target(target, locked_registry)
+            revalidate_reference_bundle_target(target, locked_registry)
 
         activity("STATE", f"Capture locked repository context: {locked_repository}")
         snapshot = capture_consistent_repository_snapshot(locked_repository)

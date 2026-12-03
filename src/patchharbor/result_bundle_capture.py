@@ -26,7 +26,7 @@ from patchharbor.repository_bundle_snapshot import (
 
 
 @dataclass(frozen=True)
-class CapturedResultBundle:
+class CapturedReferenceBundle:
     """One context and all bundle bytes from one unchanged repository state."""
 
     repository_snapshot: RepositorySnapshot
@@ -34,10 +34,10 @@ class CapturedResultBundle:
     bundle_snapshot: RepositoryBundleSnapshot
 
 
-def capture_result_bundle(
+def capture_reference_bundle(
     repository: RepositoryPath,
     repo_id: RepositoryId,
-) -> CapturedResultBundle:
+) -> CapturedReferenceBundle:
     """Capture one bundle and reject any before/after state difference."""
     activity("SNAPSHOT", f"Capture current Git state: {repository}", "heading")
     before = capture_consistent_repository_snapshot(repository)
@@ -87,7 +87,7 @@ def capture_result_bundle(
         )
 
     activity("SNAPSHOT", "Snapshot and context are consistent", "success")
-    return CapturedResultBundle(
+    return CapturedReferenceBundle(
         repository_snapshot=before,
         context=before_context,
         bundle_snapshot=bundle_snapshot,

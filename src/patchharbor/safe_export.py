@@ -11,11 +11,11 @@ from pathlib import Path
 from patchharbor.errors import LockBusyError, PatchHarborError, registry_error, repository_busy_error
 from patchharbor.git_commands import safe_git_queries
 from patchharbor.result_bundle import StateBundlePublication, _publication_documents
-from patchharbor.result_bundle_publication import prepare_result_bundle_publication, publish_result_bundle, reference_bundle_filename
-from patchharbor.result_bundle_target import ResultBundleTarget
+from patchharbor.result_bundle_publication import prepare_reference_bundle_publication, publish_reference_bundle, reference_bundle_filename
+from patchharbor.result_bundle_target import ReferenceBundleTarget
 from patchharbor.result_resources import capture_result_resources
 from patchharbor.run_report import RunSession, RunReport, RunOperation, PrimaryResult, ResultBundleResult
-from patchharbor.safe_capture import capture_safe_result
+from patchharbor.safe_capture import capture_safe_reference
 from patchharbor.safe_export_paths import BoundDirectory, bound_lock
 from patchharbor.safe_export_plan import converted_error, revalidate_plan
 from patchharbor.safe_export_types import SafeExportPlan, SafeExportError, SafeExportErrorCode, require_host
@@ -64,24 +64,24 @@ def _export_reference(path: Path, *, plan: SafeExportPlan, output_directory: Pat
             diagnostic_name = '.patchharbor-safe-' + str(session.run_id)
             diagnostics = scope.enter_context(output.create_directory(diagnostic_name))
             resources = capture_result_resources()
-            captured = capture_safe_result(source.repository, source.repo_id)
+            captured = capture_safe_reference(source.repository, source.repo_id)
             if captured.context != plan.context:
                 raise SafeExportError(SafeExportErrorCode.STALE, 'captured source differs from the approved safe plan')
             filename = reference_bundle_filename(session, repository_name=source.repository.value.name, kind=ReferenceBundleKind.STATE) + source.configuration.bundle_suffix
-            target = ResultBundleTarget(output.path, output.path / filename, False,
+            target = ReferenceBundleTarget(output.path, output.path / filename, False,
                 source.configuration.bundle_suffix, source.configuration.exchange_directory, source.configuration_paths)
             report = RunReport(timing=session.finish(), operation=RunOperation.BUNDLE, dry_run=False,
                 context=captured.context, repository=source.repository, repo_id=source.repo_id, warnings=(),
                 primary_result=PrimaryResult.success_result(), result_bundle=ResultBundleResult.created(target.final_path))
             documents = _publication_documents(report, target, captured.bundle_snapshot, resources)
-            publication = prepare_result_bundle_publication(output.io_path(filename), run_id=session.run_id)
+            publication = prepare_reference_bundle_publication(output.io_path(filename), run_id=session.run_id)
             def before_publish():
                 revalidate_plan(plan, path)
                 output.verify()
                 diagnostics.verify()
                 for check in lock_checks:
                     check()
-            published = publish_result_bundle(publication, manifest=documents.manifest,
+            published = publish_reference_bundle(publication, manifest=documents.manifest,
                 context_document=documents.context, handoff=documents.handoff, run_report=documents.report,
                 snapshot=captured.bundle_snapshot, runtime=documents.runtime,
                 before_atomic_publish=before_publish, directory_guard=output)

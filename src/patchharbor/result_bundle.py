@@ -31,26 +31,26 @@ from patchharbor.models import (
 from patchharbor.task_manifest import TaskManifest
 from patchharbor.registry import load_registry
 from patchharbor.repository import inspect_local_registration, inspect_repository_root
-from patchharbor.result_bundle_handoff import create_result_handoff
-from patchharbor.result_bundle_capture import capture_result_bundle
+from patchharbor.result_bundle_handoff import create_reference_handoff
+from patchharbor.result_bundle_capture import capture_reference_bundle
 from patchharbor.result_resources import (
     PinnedResultResources, ResultRuntimePayload, capture_result_resources,
     runtime_fits,
 )
 from patchharbor.result_bundle_publication import (
     PublicationDurability,
-    PublishedResultBundle,
-    ResultBundlePublication,
-    prepare_result_bundle_publication,
-    publish_result_bundle,
+    PublishedReferenceBundle,
+    ReferenceBundlePublication,
+    prepare_reference_bundle_publication,
+    publish_reference_bundle,
     reference_bundle_filename,
 )
 from patchharbor.repository_bundle_snapshot import RepositoryBundleSnapshot
 from patchharbor.result_verification import ResultVerificationError
 from patchharbor.result_bundle_target import (
-    ResultBundleTarget,
-    prepare_result_bundle_target,
-    revalidate_result_bundle_target,
+    ReferenceBundleTarget,
+    prepare_reference_bundle_target,
+    revalidate_reference_bundle_target,
 )
 from patchharbor.run_report import (
     ExecutePrimaryOutcome,
@@ -236,12 +236,12 @@ class _ResultDocuments:
 
 
 def _publication_documents(
-    report: RunReport, target: ResultBundleTarget, snapshot: RepositoryBundleSnapshot,
+    report: RunReport, target: ReferenceBundleTarget, snapshot: RepositoryBundleSnapshot,
     resources: PinnedResultResources, *, expected_manifest: TaskManifest | None = None,
     receipt: dict[str, object] | None = None, execution_log: bytes | None = None,
 ) -> _ResultDocuments:
     """Choose a complete runtime payload before opening the publication ZIP."""
-    handoff = create_result_handoff(report, target, template=resources.require_template(),
+    handoff = create_reference_handoff(report, target, template=resources.require_template(),
                                     bootstrap=resources.require_bootstrap())
     context = _context_document(report, bundle_suffix=target.bundle_suffix)
 
@@ -263,14 +263,14 @@ def _publication_documents(
 
 
 def _publish_documents(
-    publication: ResultBundlePublication, documents: _ResultDocuments,
+    publication: ReferenceBundlePublication, documents: _ResultDocuments,
     snapshot: RepositoryBundleSnapshot, run_directory: Path, *, execution_log: bytes | None = None,
     before_publish: Callable[[str], None] | None = None,
-) -> PublishedResultBundle:
+) -> PublishedReferenceBundle:
     """Publish the same prepared document set for manual and Execute requests."""
     _write_run_document(run_directory, documents.report)
     try:
-        return publish_result_bundle(
+        return publish_reference_bundle(
             publication, manifest=documents.manifest, context_document=documents.context,
             run_report=documents.report, handoff=documents.handoff, snapshot=snapshot,
             runtime=documents.runtime, execution_log=execution_log, before_publish=before_publish,
@@ -390,8 +390,8 @@ def create_execute_result_bundle(
     actual_context: RepositoryContext,
     expected_manifest: TaskManifest,
     *,
-    target: ResultBundleTarget,
-    publication: ResultBundlePublication,
+    target: ReferenceBundleTarget,
+    publication: ReferenceBundlePublication,
     warnings: tuple[str, ...],
     session: RunSession,
     dry_run: bool,
@@ -423,9 +423,9 @@ def create_execute_result_bundle(
     try:
         if execution_log is not None:
             _write_execution_log(run_directory, execution_log)
-        captured = capture_result_bundle(repository, repo_id)
+        captured = capture_reference_bundle(repository, repo_id)
         diagnostic_context = captured.context
-        revalidate_result_bundle_target(target, registry_snapshot)
+        revalidate_reference_bundle_target(target, registry_snapshot)
         report = _execute_report(
             session=session,
             dry_run=dry_run,
@@ -452,7 +452,7 @@ def create_execute_result_bundle(
             expected_manifest=expected_manifest, receipt=receipt, execution_log=execution_log)
         report = documents.report
         warnings = report.warnings
-        revalidate_result_bundle_target(target, registry_snapshot)
+        revalidate_reference_bundle_target(target, registry_snapshot)
         _publish_documents(
             publication, documents, captured.bundle_snapshot, run_directory,
             before_publish=(before_publish if completed_commit is not None else None),
@@ -546,7 +546,7 @@ def _create_state_bundle(path, *, output_directory, session, observation):
                     session,
                     repository_name=repository.value.name, kind=ReferenceBundleKind.STATE,
                 )
-                target = prepare_result_bundle_target(
+                target = prepare_reference_bundle_target(
                     output_directory,
                     registry_snapshot,
                     configuration_paths_for_id(repo_id, registry_snapshot),
@@ -565,11 +565,11 @@ def _create_state_bundle(path, *, output_directory, session, observation):
                     raise repository_resolution_error(
                         "repository identity changed while acquiring its lock"
                     )
-                revalidate_result_bundle_target(target, locked_registry)
+                revalidate_reference_bundle_target(target, locked_registry)
 
             resources = capture_result_resources()
-            captured = capture_result_bundle(locked_repository, locked_id)
-            revalidate_result_bundle_target(target, locked_registry)
+            captured = capture_reference_bundle(locked_repository, locked_id)
+            revalidate_reference_bundle_target(target, locked_registry)
             context = captured.context
             bundle_snapshot = captured.bundle_snapshot
             report = RunReport(
@@ -586,8 +586,8 @@ def _create_state_bundle(path, *, output_directory, session, observation):
             documents = _publication_documents(
                 report, target, bundle_snapshot, resources)
             report = documents.report
-            revalidate_result_bundle_target(target, locked_registry)
-            publication = prepare_result_bundle_publication(
+            revalidate_reference_bundle_target(target, locked_registry)
+            publication = prepare_reference_bundle_publication(
                 target.final_path,
                 run_id=session.run_id,
             )

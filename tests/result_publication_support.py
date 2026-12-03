@@ -7,14 +7,14 @@ from uuid import UUID
 import pytest
 
 from tests.handoff_support import handoff
-from patchharbor.result_bundle_publication import ResultBundlePublication, prepare_result_bundle_publication, publish_result_bundle
+from patchharbor.result_bundle_publication import ReferenceBundlePublication, prepare_reference_bundle_publication, publish_reference_bundle
 from patchharbor.repository_bundle_snapshot import build_repository_bundle_snapshot
 from patchharbor import result_verification as verification
 
 from tests.run_report_support import successful_bundle_run_report
 
 
-def _publish(publication: ResultBundlePublication, *, runtime=None, **options) -> None:
+def _publish(publication: ReferenceBundlePublication, *, runtime=None, **options) -> None:
     from patchharbor.result_bundle import _context_document, _manifest_document
     from patchharbor.result_resources import runtime_payload
     final_path = publication.final_path
@@ -29,7 +29,7 @@ def _publish(publication: ResultBundlePublication, *, runtime=None, **options) -
         "repository_context": {k: context[k] for k in ("repo_id", "base_commit", "state_fingerprint", "fingerprint_algorithm")},
         "run_id": report.run_id_text, "bundle_suffix": "",
     }
-    publish_result_bundle(
+    publish_reference_bundle(
         publication,
         manifest=_manifest_document(report=report, snapshot=snapshot, runtime=runtime),
         context_document=context,
@@ -43,7 +43,7 @@ def _publish(publication: ResultBundlePublication, *, runtime=None, **options) -
 
 @pytest.fixture
 def destination(tmp_path):
-    return prepare_result_bundle_publication(tmp_path / "result.zip",
+    return prepare_reference_bundle_publication(tmp_path / "result.zip",
         run_id=UUID("12345678-1234-4234-8234-123456789abc"))
 
 

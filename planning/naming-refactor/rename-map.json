@@ -1,0 +1,596 @@
+{
+  "format_version": 1,
+  "definitions": 98,
+  "classes": 19,
+  "functions_and_methods": 79,
+  "renames": [
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/repository_bundle_snapshot.py",
+      "old": "ResultBaseEntry",
+      "new": "ReferenceBaseEntry"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/repository_bundle_snapshot.py",
+      "old": "ResultUntrackedEntry",
+      "new": "ReferenceUntrackedEntry"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/resource_policy.py",
+      "old": "ResultSnapshotLimitError",
+      "new": "ReferenceSnapshotLimitError"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/resource_policy.py",
+      "old": "check_result_file_count",
+      "new": "check_reference_file_count"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_capture.py",
+      "old": "CapturedResultBundle",
+      "new": "CapturedReferenceBundle"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_capture.py",
+      "old": "capture_result_bundle",
+      "new": "capture_reference_bundle"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_handoff.py",
+      "old": "create_result_handoff",
+      "new": "create_reference_handoff"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "ResultBundlePublication",
+      "new": "ReferenceBundlePublication"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "PublishedResultBundle",
+      "new": "PublishedReferenceBundle"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "prepare_result_bundle_publication",
+      "new": "prepare_reference_bundle_publication"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "reserve_result_bundle_publication",
+      "new": "reserve_reference_bundle_publication"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "release_result_bundle_publication",
+      "new": "release_reference_bundle_publication"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_publication.py",
+      "old": "publish_result_bundle",
+      "new": "publish_reference_bundle"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_target.py",
+      "old": "ResultBundleTarget",
+      "new": "ReferenceBundleTarget"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_target.py",
+      "old": "prepare_result_bundle_target",
+      "new": "prepare_reference_bundle_target"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_target.py",
+      "old": "revalidate_result_bundle_target",
+      "new": "revalidate_reference_bundle_target"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_target.py",
+      "old": "_requested_result_directory",
+      "new": "_resolve_reference_output_directory"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/result_bundle_writer.py",
+      "old": "write_result_bundle",
+      "new": "write_reference_bundle"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/safe_capture.py",
+      "old": "capture_safe_result",
+      "new": "capture_safe_reference"
+    },
+    {
+      "phase": "NAME-01.C",
+      "file": "src/patchharbor/archive_evidence.py",
+      "old": "_result_evidence",
+      "new": "_reference_evidence"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_pyz.py",
+      "old": "ResultPyzRuntime",
+      "new": "ReferencePyzRuntime"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_pyz.py",
+      "old": "read_result_pyz",
+      "new": "read_reference_pyz"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_resources.py",
+      "old": "ResultRuntimePayload",
+      "new": "ReferenceRuntimePayload"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_resources.py",
+      "old": "PinnedResultResources",
+      "new": "PinnedReferenceResources"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_resources.py",
+      "old": "capture_result_resources",
+      "new": "capture_reference_resources"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_resources.py",
+      "old": "ResultRuntimePayload.result_format",
+      "new": "reference_format"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_verification.py",
+      "old": "ResultVerificationError",
+      "new": "ReferenceVerificationError"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_verification.py",
+      "old": "ResultVerification",
+      "new": "ReferenceVerification"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/api_types.py",
+      "old": "BundleResult",
+      "new": "StateBundleResult"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/run_report.py",
+      "old": "ResultBundleStatus",
+      "new": "BundlePublicationStatus"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/run_report.py",
+      "old": "ResultBundleResult",
+      "new": "BundlePublicationResult"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/run_report.py",
+      "old": "RunToolError.result_bundle_failure",
+      "new": "bundle_publication_failure"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/run_report.py",
+      "old": "RunReport.with_result_bundle",
+      "new": "with_bundle_publication"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/result_bundle.py",
+      "old": "_ResultDocuments",
+      "new": "_ReferenceDocuments"
+    },
+    {
+      "phase": "NAME-02.C",
+      "file": "src/patchharbor/errors.py",
+      "old": "result_bundle_error",
+      "new": "reference_bundle_error"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/safe_capture.py",
+      "old": "safe_repository",
+      "new": "resolve_safe_export_repository"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/safe_capture.py",
+      "old": "safe_snapshot",
+      "new": "capture_consistent_safe_snapshot"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_binary.py",
+      "old": "invalid",
+      "new": "invalid_patch_error"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_binary.py",
+      "old": "execute_delta",
+      "new": "apply_binary_delta"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_binary.py",
+      "old": "read_block",
+      "new": "reconstruct_binary_block"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_delta.py",
+      "old": "file_value",
+      "new": "build_snapshot_file"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_delta.py",
+      "old": "layer",
+      "new": "build_snapshot_layer"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_delta.py",
+      "old": "_text",
+      "new": "_apply_text_patch"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_budget.py",
+      "old": "SnapshotBudget.require_file",
+      "new": "require_file_size"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_budget.py",
+      "old": "SnapshotBudget.require",
+      "new": "require_allocation"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/snapshot_budget.py",
+      "old": "SnapshotBudget.take",
+      "new": "reserve_bytes"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/runtime_pyz.py",
+      "old": "materialize",
+      "new": "build_pyz_bytes"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/runtime_zip.py",
+      "old": "bounded_directory",
+      "new": "preflight_zip_directory"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/platform/source_tree.py",
+      "old": "_name",
+      "new": "_validate_child_name"
+    },
+    {
+      "phase": "NAME-03.C",
+      "file": "src/patchharbor/platform/source_tree.py",
+      "old": "_plain",
+      "new": "_require_plain_source_entry"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_projection.py",
+      "old": "Operation.producing_result",
+      "new": "producing_reference_bundle"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_live.py",
+      "old": "Publication",
+      "new": "LiveObservationPublisher"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_live.py",
+      "old": "NullPublication",
+      "new": "NullLiveObservationPublisher"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_live.py",
+      "old": "current_publication",
+      "new": "current_observation_publisher"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_live.py",
+      "old": "start_publication",
+      "new": "start_observation_publisher"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_query.py",
+      "old": "query",
+      "new": "query_monitor_snapshot"
+    },
+    {
+      "phase": "NAME-04.C",
+      "file": "src/patchharbor/monitor_query.py",
+      "old": "query_api",
+      "new": "query_monitor_subprocess"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "scripts/release_source.py",
+      "old": "source_checkout",
+      "new": "validate_release_checkout"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "scripts/release_runtime.py",
+      "old": "checkout",
+      "new": "validate_published_release_checkout"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "scripts/release_runtime.py",
+      "old": "accepted_run",
+      "new": "require_accepted_run"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "scripts/release_artifacts.py",
+      "old": "names",
+      "new": "release_asset_names"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "tools/profiling/common.py",
+      "old": "encoded",
+      "new": "encode_json"
+    },
+    {
+      "phase": "NAME-05.C",
+      "file": "tools/test_evidence.py",
+      "old": "Capture",
+      "new": "TestEvidenceCollector"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_bundle_handoff_e2e.py",
+      "old": "_read_result",
+      "new": "_read_reference"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_bundle_handoff_e2e.py",
+      "old": "test_result_bundle_normalizes_generated_instructions_not_repository_bytes",
+      "new": "test_state_bundle_normalizes_generated_instructions_not_repository_bytes"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_monitor_activity.py",
+      "old": "test_manual_result_bundle_is_a_separate_observed_operation",
+      "new": "test_state_bundle_is_a_separate_observed_operation"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_monitor_artifacts.py",
+      "old": "test_native_result_and_log_are_observed_by_full_hash",
+      "new": "test_native_state_bundle_and_log_are_observed_by_full_hash"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_monitor_artifacts.py",
+      "old": "test_duplicate_result_copy_is_one_source_identity",
+      "new": "test_duplicate_state_bundle_copy_is_one_source_identity"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_protocol_200.py",
+      "old": "test_result_task_execute_result_roundtrip_keeps_actual_outcome",
+      "new": "test_state_task_execute_result_roundtrip_keeps_actual_outcome"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_protocol_200.py",
+      "old": "test_old_or_future_result_cannot_be_used_to_pack_a_task",
+      "new": "test_unsupported_reference_format_cannot_be_used_to_pack_a_task"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_reference_validation.py",
+      "old": "test_real_registered_repository_and_real_generated_result_agree",
+      "new": "test_real_registered_repository_and_generated_state_bundle_agree"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_result_bundle_e2e.py",
+      "old": "test_manual_bundle_publishes_from_verified_temporary_zip_in_result_directory",
+      "new": "test_state_bundle_publishes_from_verified_temporary_zip_in_output_directory"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_result_runtime_writer.py",
+      "old": "test_all_result_routes_embed_same_producer_runtime",
+      "new": "test_all_reference_routes_embed_same_producer_runtime"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_safe_reference_failures.py",
+      "old": "test_source_change_after_capture_does_not_publish_mixed_result",
+      "new": "test_source_change_after_capture_does_not_publish_mixed_state_bundle"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_safe_reference_failures.py",
+      "old": "test_cleanup_failure_reports_the_actually_published_result",
+      "new": "test_cleanup_failure_reports_the_actually_published_state_bundle"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_safe_reference_failures.py",
+      "old": "test_killed_writer_never_exposes_partial_final_result",
+      "new": "test_killed_writer_never_exposes_partial_state_bundle"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_result_format5_consumers.py",
+      "old": "test_result3_publication_and_bootstrap_keep_strict_format_boundaries",
+      "new": "test_reference_publication_and_bootstrap_keep_strict_format_boundaries"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_pyz_result_e2e.py",
+      "old": "test_first_production_result_uses_own_instruction_then_regular_pyz_execute",
+      "new": "test_initial_state_bundle_uses_own_instruction_then_regular_pyz_execute"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_archive_maintenance.py",
+      "old": "test_current_results_share_one_initial_capture_and_need_no_git_ancestry",
+      "new": "test_current_state_bundles_share_one_initial_capture_and_need_no_git_ancestry"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_exchange_archive_e2e.py",
+      "old": "test_clean_past_result_archives_but_current_result_is_preserved",
+      "new": "test_clean_past_state_bundle_archives_but_current_state_bundle_is_preserved"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_exchange_archive_e2e.py",
+      "old": "test_current_and_failed_and_uncommitted_results_are_never_archived",
+      "new": "test_current_failed_and_uncommitted_references_are_never_archived"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_exchange_archive_e2e.py",
+      "old": "test_inconsistent_result_is_kept_even_with_ancestor_commit",
+      "new": "test_inconsistent_state_bundle_is_kept_even_with_ancestor_commit"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_exchange_archive_e2e.py",
+      "old": "test_unknown_repository_result_is_kept_by_global_maintenance",
+      "new": "test_unknown_repository_state_bundle_is_kept_by_global_maintenance"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_bundle_suffix_e2e.py",
+      "old": "_assert_result",
+      "new": "_assert_reference_bundle"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/runtime_producer_support.py",
+      "old": "built_result_source",
+      "new": "installed_reference_producer"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/runtime_producer_support.py",
+      "old": "unavailable_result_producer",
+      "new": "unavailable_reference_runtime"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/runtime_producer_support.py",
+      "old": "prepared_result_producer",
+      "new": "prepared_reference_producer"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/snapshot_support.py",
+      "old": "result_files",
+      "new": "read_reference_files"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/result_pyz_support.py",
+      "old": "current_result",
+      "new": "current_reference"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/pyz_variant_support.py",
+      "old": "result_file",
+      "new": "write_state_reference"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_result5_embedded_bootstrap.py",
+      "old": "test_own_embedded_bootstrap_runs_in_fresh_process_and_pack_uses_same_result",
+      "new": "test_own_embedded_bootstrap_runs_in_fresh_process_and_pack_uses_same_reference"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_bundle_handoff.py",
+      "old": "test_result_reader_preserves_and_verifies_separate_helper",
+      "new": "test_reference_reader_preserves_and_verifies_separate_helper"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_current_package_version.py",
+      "old": "test_foreign_result_never_becomes_reference_or_bootstrap",
+      "new": "test_foreign_version_reference_never_becomes_task_source_or_bootstrap"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_current_package_version.py",
+      "old": "test_runtime_version_must_match_current_result_even_when_unavailable",
+      "new": "test_runtime_version_must_match_reference_even_when_unavailable"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_pyz_bootstrap.py",
+      "old": "test_unsupported_result_never_selects_an_execution_fallback",
+      "new": "test_unsupported_reference_never_selects_an_execution_fallback"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_pyz_bootstrap.py",
+      "old": "test_unavailable_runtime_does_not_erase_or_repair_the_original_result",
+      "new": "test_unavailable_runtime_preserves_original_reference"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_result_reader_contracts.py",
+      "old": "test_result_classification_is_only_a_type_hint_and_never_a_patch",
+      "new": "test_state_classification_is_only_a_type_hint_and_never_a_task"
+    },
+    {
+      "phase": "NAME-06.C",
+      "file": "tests/test_snapshot_security.py",
+      "old": "changed_result",
+      "new": "changed_state_bundle"
+    }
+  ]
+}

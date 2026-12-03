@@ -13,7 +13,7 @@ from patchharbor.models import GitObjectId, RepositoryPath
 from patchharbor.repository import inspect_repository_root
 from patchharbor.repository_paths import validate_repository_paths
 from patchharbor.repository_state import capture_repository_snapshot, repository_context_from_snapshot
-from patchharbor.result_bundle_capture import CapturedResultBundle
+from patchharbor.result_bundle_capture import CapturedReferenceBundle
 from patchharbor.repository_bundle_snapshot import build_repository_bundle_snapshot
 from patchharbor.safe_export_types import SafeExportError, SafeExportErrorCode
 from patchharbor.safe_git_patch import literal_patch
@@ -78,7 +78,7 @@ def safe_snapshot(repository: RepositoryPath):
     return after
 
 
-def capture_safe_result(repository, repo_id):
+def capture_safe_reference(repository, repo_id):
     before = safe_snapshot(repository)
     context = repository_context_from_snapshot(repository, repo_id, before)
     base = capture_base_bundle_entries(repository, before.base_commit)
@@ -107,4 +107,4 @@ def capture_safe_result(repository, repo_id):
         untracked_entries=((r.path, r.mode, r.content) for r in before.state.untracked))
     if safe_snapshot(repository) != before:
         raise SafeExportError(SafeExportErrorCode.STALE, 'source changed during safe capture')
-    return CapturedResultBundle(before, context, snapshot)
+    return CapturedReferenceBundle(before, context, snapshot)
