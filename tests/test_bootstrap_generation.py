@@ -19,13 +19,13 @@ TEMPLATE = b"Read tools/pyz_bootstrap.py from this handoff.\n"
 @pytest.fixture
 def workspace(tmp_path):
     root = tmp_path / "source"
-    for name in ('scripts', 'tools', 'src/patchharbor'):
+    for name in ('scripts', 'tools', 'src/patchharbor', 'docs/development/templates'):
         (root / name).mkdir(parents=True)
     shutil.copyfile(PROJECT_ROOT / 'src/patchharbor/runtime_contract.py', root / 'src/patchharbor/runtime_contract.py')
     shutil.copyfile(PROJECT_ROOT / 'scripts/render_chat_bootstrap.py', root / 'scripts/render_chat_bootstrap.py')
     (root / 'src/patchharbor/__init__.py').write_text("__version__ = '2.0.0'\n")
     (root / 'tools/pyz_bootstrap.py').write_bytes(SOURCE)
-    (root / 'CHAT_INSTRUCTIONS.md').write_bytes(TEMPLATE)
+    (root / 'docs/development/templates/CHAT_INSTRUCTIONS.md').write_bytes(TEMPLATE)
     return root
 
 
@@ -43,7 +43,7 @@ def test_capability_generation_is_deterministic_and_readonly(workspace, ending):
     assert snapshot(workspace) == before
     generator.main(['--write', '--root', str(workspace)])
     assert path.read_bytes() == SOURCE
-    assert (workspace / 'CHAT_INSTRUCTIONS.md').read_bytes() == TEMPLATE
+    assert (workspace / 'docs/development/templates/CHAT_INSTRUCTIONS.md').read_bytes() == TEMPLATE
 
 
 def test_cli_refreshes_only_stale_capabilities_without_executing_helper(workspace, tmp_path):
@@ -58,7 +58,7 @@ def test_cli_refreshes_only_stale_capabilities_without_executing_helper(workspac
     written = subprocess.run([*prefix, '--write'], cwd=outside, capture_output=True, timeout=30)
     assert written.returncode == 0, written.stderr
     assert helper.read_bytes() == SOURCE
-    assert (workspace / 'CHAT_INSTRUCTIONS.md').read_bytes() == TEMPLATE
+    assert (workspace / 'docs/development/templates/CHAT_INSTRUCTIONS.md').read_bytes() == TEMPLATE
     after = snapshot(workspace)
     assert subprocess.run([*prefix, '--check'], cwd=outside, capture_output=True, timeout=30).returncode == 0
     assert snapshot(workspace) == after
@@ -104,7 +104,7 @@ else:
 @pytest.mark.parametrize('fault', ['stale', 'missing_source', 'missing_checker', 'syntax', 'encoding', 'bom', 'oversize', 'missing_link', 'embedded', 'template_bom'])
 def test_build_rejects_invalid_resources_before_artifacts(workspace, tmp_path, hook, fault):
     helper = workspace / 'tools/pyz_bootstrap.py'
-    template = workspace / 'CHAT_INSTRUCTIONS.md'
+    template = workspace / 'docs/development/templates/CHAT_INSTRUCTIONS.md'
     if fault == 'stale': helper.write_bytes(SOURCE.replace(b'TASK_FORMATS = (3,)', b'TASK_FORMATS = (99,)'))
     elif fault == 'missing_source': helper.unlink()
     elif fault == 'missing_checker': (workspace / 'scripts/render_chat_bootstrap.py').unlink()

@@ -24,7 +24,7 @@ def test_canonical_contract_can_be_loaded_and_rendered_without_execution(monkeyp
         pytest.fail("passive handoff attempted process or network activity")
     monkeypatch.setattr(subprocess, "Popen", forbidden)
     monkeypatch.setattr(socket, "socket", forbidden)
-    raw = (PROJECT_ROOT / "CHAT_INSTRUCTIONS.md").read_bytes()
+    raw = (PROJECT_ROOT / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_bytes()
     template = load_chat_template()
     assert template == raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     document = {"format_version": 3, "repository_path": "/example/repo", "runtime": {"system": "Linux"}}

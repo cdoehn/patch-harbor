@@ -34,7 +34,7 @@ def test_built_artifact_public_transport_without_git_shell_network_or_checkout(
               for layer,files in case.expected.items()}
     (outside/'expected.json').write_text(json.dumps(expected))
     source=Path(__file__).resolve().parents[1]
-    shutil.copyfile(source/'docs/examples/snapshot_transport.py',outside/'example.py')
+    shutil.copyfile(source/'docs/development/examples/snapshot_transport.py',outside/'example.py')
     (outside/'approved.sh').write_text('#!/usr/bin/env bash\n# PATCHHARBOR\nexit 0\n')
     (outside/'output').mkdir()
     # The original repository can change after export; the example must only use
@@ -148,7 +148,7 @@ def test_public_example_refuses_a_rebound_reference(tmp_path,monkeypatch):
     import runpy
     from patchharbor import api
     from tests.reference_support import reference_entries,write_reference
-    module=runpy.run_path(str(Path(__file__).resolve().parents[1]/'docs/examples/snapshot_transport.py'))
+    module=runpy.run_path(str(Path(__file__).resolve().parents[1]/'docs/development/examples/snapshot_transport.py'))
     files,_=reference_entries();reference=tmp_path/'reference.zip';write_reference(reference,files)
     expected=hashlib.sha256(reference.read_bytes()).hexdigest()
     script=tmp_path/'run.sh';script.write_text('#!/usr/bin/env bash\n# PATCHHARBOR\nexit 0\n')

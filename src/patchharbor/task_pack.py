@@ -17,7 +17,8 @@ from patchharbor.bundle_limits import (
 from patchharbor.compat import add_exception_note
 
 from patchharbor.pyz_artifact import PyzProvider, own_pyz_profile_present
-from patchharbor.bundle_handoff import CHAT_INSTRUCTIONS_NAME, MAX_HANDOFF_ENTRY_BYTES
+from patchharbor.bundle_handoff import MAX_HANDOFF_ENTRY_BYTES
+from patchharbor.chat_instructions import SOURCE_CHAT_TEMPLATE_PATH
 from patchharbor.errors import FailureReason, PatchHarborError
 from patchharbor.pack_candidate import prepare_metadata, prepare_candidate, write_prepared_candidate
 from patchharbor.pack_sources import capture_sources, resolve_content_root, resolve_output_target
@@ -33,6 +34,7 @@ from patchharbor.platform.pack_output import open_output_directory
 from patchharbor.progress import activity
 from patchharbor.reference_reader import capture_reference
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
+from patchharbor.runtime_sources import read_directory_resource
 
 
 def _error(message: str, reason: FailureReason, exc: BaseException) -> PatchHarborError:
@@ -52,9 +54,10 @@ def capture_pack_template(*, with_bootstrap: bool = False) -> str | tuple[str, b
             module=Path(__file__).resolve()
             if module.parent.parent.name!='src':
                 raise OSError('unprepared installed pack resources')
-            raw=read_stable_regular_file_bounded(
-                module.parents[2]/CHAT_INSTRUCTIONS_NAME,max_bytes=MAX_HANDOFF_ENTRY_BYTES,
-            ).content
+            raw = read_directory_resource(
+                module.parents[2], SOURCE_CHAT_TEMPLATE_PATH, MAX_HANDOFF_ENTRY_BYTES,
+                read_file=read_stable_regular_file_bounded,
+            )
         elif provision.reason=='resource_limit':
             raise FileReadLimitExceeded('own runtime resource budget exceeded')
         else:

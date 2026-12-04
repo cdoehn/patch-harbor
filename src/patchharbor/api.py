@@ -10,7 +10,7 @@ here. Git and trusted entrypoint subprocesses are still run by the existing Core
 script failures, retaining the Result-Bundle outcome. Other operations raise
 PatchHarborError for tool failures. Bad API argument types/values raise
 TypeError/ValueError before Core work. Unexpected exceptions are not disguised.
-The full contract and examples live in docs/python-api.md.
+The full contract and examples live in docs/development/python-api.md.
 """
 from __future__ import annotations
 

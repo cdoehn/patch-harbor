@@ -116,7 +116,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         # from current sources even after a same-version rebuild or stale cache.
         source = Path(temporary) / "source"
         source.mkdir()
-        for name in ("pyproject.toml", "README.md", "LICENSE", "CHAT_INSTRUCTIONS.md",
+        for name in ("pyproject.toml", "README.md", "LICENSE",
                      "MANIFEST.in", "build_backend.py", "setup.cfg",
                      "tools/pyz_bootstrap.py", "scripts/render_chat_bootstrap.py"):
             if (_ROOT / name).is_file():
@@ -146,9 +146,9 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
             raise RuntimeError("unexpected transport identity")
         transport = _prepare_pyz_transport(
             transport, version=version, requires_python=requires,
-            chat=(source / "CHAT_INSTRUCTIONS.md").read_bytes(),
+            chat=(source / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_bytes(),
             bootstrap=(source / "tools/pyz_bootstrap.py").read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n"),
-            documentation=(source / "docs/python-api.md").read_bytes(),
+            documentation=(source / "docs/development/python-api.md").read_bytes(),
             license=(source / "LICENSE").read_bytes(),
         )
         staged = Path(temporary) / (filename + ".prepared")

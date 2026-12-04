@@ -483,14 +483,14 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             "CHAT_INSTRUCTIONS.md"
         )
         assert wheel.read(chat_data_name) == (
-            release_source / "CHAT_INSTRUCTIONS.md"
+            release_source / "docs/development/templates/CHAT_INSTRUCTIONS.md"
         ).read_bytes()
 
         api_data_name = (
             f"patchharbor-{RELEASE_VERSION}.data/data/share/patchharbor/python-api.md"
         )
         assert wheel.read(api_data_name) == (
-            release_source / "docs" / "python-api.md"
+            release_source / "docs" / "development" / "python-api.md"
         ).read_bytes()
         assert wheel.read("patchharbor/py.typed") == b""
 
@@ -525,7 +525,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
         )["project"]
         assert tuple(sorted(source_project["scripts"].items())) == wheel_scripts
         for required in (
-            f"{root}/CHAT_INSTRUCTIONS.md",
+            f"{root}/docs/development/templates/CHAT_INSTRUCTIONS.md",
             f"{root}/LICENSE",
             f"{root}/README.md",
             f"{root}/pyproject.toml",
@@ -538,7 +538,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             f"{root}/src/patchharbor/api_types.py",
             f"{root}/src/patchharbor/payload_modes.py",
             f"{root}/src/patchharbor/py.typed",
-            f"{root}/docs/python-api.md",
+            f"{root}/docs/development/python-api.md",
             f"{root}/src/patchharbor_watcher/__init__.py",
             f"{root}/src/patchharbor_watcher/loop.py",
             f"{root}/src/patchharbor_watcher/cli.py",
@@ -559,6 +559,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
         for forbidden in (
             f"{root}/tests/",
             f"{root}/planning/",
+            f"{root}/docs/development/plans/",
             f"{root}/.github/",
             f"{root}/docker/",
             f"{root}/build/",
@@ -566,11 +567,11 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
         ):
             assert not any(name.startswith(forbidden) for name in names)
         chat_member = source_distribution.extractfile(
-            f"{root}/CHAT_INSTRUCTIONS.md"
+            f"{root}/docs/development/templates/CHAT_INSTRUCTIONS.md"
         )
         assert chat_member is not None
         assert chat_member.read() == (
-            release_source / "CHAT_INSTRUCTIONS.md"
+            release_source / "docs/development/templates/CHAT_INSTRUCTIONS.md"
         ).read_bytes()
         readme_member = source_distribution.extractfile(f"{root}/README.md")
         assert readme_member is not None
@@ -848,7 +849,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
         assert archive.namelist().count("CHAT_INSTRUCTIONS.md") == 1
         assert archive.namelist().count("environment.json") == 1
         assert archive.read("CHAT_INSTRUCTIONS.md").endswith(
-            (release_source / "CHAT_INSTRUCTIONS.md").read_bytes()
+            (release_source / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_bytes()
         )
         handoff = json.loads(archive.read("environment.json"))
         assert handoff["repository_path"] == str(repository.resolve())

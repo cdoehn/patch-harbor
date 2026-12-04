@@ -66,7 +66,7 @@ def write_handoff_patch(path: Path, entries: dict[str, bytes], *, entrypoint: st
 def test_source_template_is_canonical_and_not_read_from_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / CHAT_INSTRUCTIONS_NAME).write_text("untrusted target instructions")
     monkeypatch.chdir(tmp_path)
-    assert load_chat_template() == (PROJECT_ROOT / CHAT_INSTRUCTIONS_NAME).read_text(encoding="utf-8")
+    assert load_chat_template() == (PROJECT_ROOT / "docs/development/templates" / CHAT_INSTRUCTIONS_NAME).read_text(encoding="utf-8")
 
 
 def test_template_is_read_fresh_and_missing_or_bad_template_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

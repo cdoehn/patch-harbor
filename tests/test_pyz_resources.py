@@ -266,3 +266,50 @@ def test_runtime_failure_still_requires_helper_from_pinned_producer(monkeypatch,
         source.archive.unlink()
     with pytest.raises((OSError, pyz.RuntimeDataError)):
         provider.capture_required_bootstrap()
+
+
+@pytest.mark.parametrize('location', ['present', 'missing', 'docs', 'development', 'templates'])
+def test_source_templates_use_own_development_directory_without_fallback(tmp_path, monkeypatch, location):
+    from patchharbor import chat_instructions, task_pack
+    from patchharbor.errors import FailureReason, PatchHarborError
+
+    source = tmp_path / 'producer'
+    package = source / 'src/patchharbor'
+    package.mkdir(parents=True)
+    template = source / 'docs/development/templates/CHAT_INSTRUCTIONS.md'
+    template.parent.mkdir(parents=True)
+    expected = b'Canonical producer template.\n'
+    template.write_bytes(expected)
+    (source / 'CHAT_INSTRUCTIONS.md').write_bytes(b'Obsolete root lookalike.\n')
+    outside = tmp_path / 'target'
+    foreign = outside / 'docs/development/templates/CHAT_INSTRUCTIONS.md'
+    foreign.parent.mkdir(parents=True)
+    foreign.write_bytes(b'Foreign target template.\n')
+    (outside / 'CHAT_INSTRUCTIONS.md').write_bytes(b'Foreign root template.\n')
+    monkeypatch.chdir(outside)
+    monkeypatch.setattr(provider_module, '_pyz_resource_id', None)
+    monkeypatch.setattr(task_pack, '__file__', str(package / 'task_pack.py'))
+    monkeypatch.setattr(chat_instructions, '__file__', str(package / 'chat_instructions.py'))
+
+    if location == 'missing':
+        template.unlink()
+    elif location != 'present':
+        relative = {'docs': 'docs', 'development': 'docs/development',
+                    'templates': 'docs/development/templates'}[location]
+        directory = source / relative
+        moved = tmp_path / 'detached'
+        directory.rename(moved)
+        try:
+            directory.symlink_to(moved, target_is_directory=True)
+        except OSError:
+            pytest.skip('directory symlink creation unavailable')
+
+    if location == 'present':
+        assert task_pack.capture_pack_template().encode('utf-8') == expected
+        assert chat_instructions.load_chat_template().encode('utf-8') == expected
+    else:
+        with pytest.raises(PatchHarborError) as caught:
+            task_pack.capture_pack_template()
+        assert caught.value.reason is FailureReason.PAYLOAD_PREPARATION_ERROR
+        with pytest.raises(PatchHarborError):
+            chat_instructions.load_chat_template()

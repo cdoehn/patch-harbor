@@ -122,3 +122,26 @@ SHA-256 20bac950a6d20f83ca834c3742daefa7ddb9019a2d595e1e2a802fe1efb336c1.
 Continue EVIDENCE-03.C then DOCS-01.C with their complete parallel Apply gates.
 Do not repeat the eight successful commits. No Dev tests, measurements, Git
 reset, push, tag, release or CI dispatch. EVIDENCE-03.C has no test result yet.
+
+## Correction bundle 131 — DOCS-01.C continuation
+
+Bundle 130 passed and committed EVIDENCE-03.C, ending at
+3968329d70004a9a76b3c7cd543fa2e70e2ec0a4. Nine deliverables are complete.
+DOCS-01.C then failed with 4,012 passed, 82 failed, 16 skipped tests and one
+collection error. Pack's source-only template lookup and two test oracles still
+used the removed root template path; a test also imported the moved examples
+from their old Python namespace. The pack lookup failure caused downstream
+publication, failure-category, CLI and workflow checks to fail before their
+intended operation. The accepted prefix and retained documentation moves remain.
+
+Share the source-template path between the bundle and pack readers; use the
+existing bounded directory resource reader for every nested parent and preserve
+force-size policy and producer identity. Update only the obsolete test paths
+and example import. Add coverage for own-source selection, a missing canonical
+template, hostile CWD/root lookalikes and links in each relocated parent.
+The installed/PYZ resource names, error contracts and security gates stay intact.
+
+Bind the final continuation to Result 3c9b4019-af76-4998-8b06-0917ec7095aa,
+SHA-256 594802673ee972f1807fa3ac43d07dd32b1ecbea544655384d1fb9f50ec1a382.
+Complete DOCS-01.C with its full parallel Apply gate before its real commit.
+No prior commit is repeated; no Dev tests, profiling, push, tag, release or CI.

@@ -24,6 +24,9 @@ from patchharbor.pyz_artifact import PyzProvider, own_pyz_profile_present
 from patchharbor.runtime_sources import read_directory_resource
 
 
+SOURCE_CHAT_TEMPLATE_PATH = "docs/development/templates/" + CHAT_INSTRUCTIONS_NAME
+
+
 def _template_path() -> Path:
     # Anchor source mode to this module, NEVER to CWD/the target repository.
     module = Path(__file__).resolve()
@@ -33,7 +36,9 @@ def _template_path() -> Path:
     if resources.exists():
         return resources / CHAT_INSTRUCTIONS_NAME
     if module.parent.parent.name == "src":
-        source_template = module.parents[2] / CHAT_INSTRUCTIONS_NAME
+        source_template = module.parents[2] / SOURCE_CHAT_TEMPLATE_PATH
+        if source_template.parent.resolve() != source_template.parent:
+            raise reference_bundle_error("linked source chat-template directory")
         if source_template.is_file():
             return source_template
     raise reference_bundle_error("installed chat-instructions template is missing")

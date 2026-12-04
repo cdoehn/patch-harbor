@@ -25,14 +25,14 @@ def test_installed_self_update_pins_old_runtime_and_template_but_new_repository(
     source, outside = tmp_path / "source", tmp_path / "outside"
     source.mkdir(); outside.mkdir()
     _copy_release_inputs(source)
-    old_template = (source / "CHAT_INSTRUCTIONS.md").read_text().encode()
+    old_template = (source / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_text().encode()
     environment = {key: value for key, value in os.environ.items() if key not in ("PYTHONHOME", "PYTHONPATH")}
     environment.update(PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1")
     wheels = []
     for generation in range(2):
         output = tmp_path / f"dist-{generation}"
         if generation:
-            (source / "CHAT_INSTRUCTIONS.md").write_bytes(old_template + b"\nUpdated producer fixture.\n")
+            (source / "docs/development/templates/CHAT_INSTRUCTIONS.md").write_bytes(old_template + b"\nUpdated producer fixture.\n")
         _run([sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", str(output)],
              source, environment)
         wheels.append(next(output.glob("*.whl")))

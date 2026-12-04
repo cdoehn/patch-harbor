@@ -71,7 +71,7 @@ def prepare(version, commit, output, workspace):
     pyz_sha=proofs['pyz']['runtime']['sha256']
     # Public-only safe-reference consumer, using the exact candidate and external hash.
     for kind in ('clean','dirty'):
-        done=subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/examples/verify_release_runtime.py'),
+        done=subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/development/examples/verify_release_runtime.py'),
             '--runtime',str(output/release_asset_names(version)[0]),'--sha256',pyz_sha,
             '--fixture-root',str(workspace/kind),'--case',kind],check=True,capture_output=True,text=True)
         (workspace/(kind+'-proof.json')).write_text(done.stdout)

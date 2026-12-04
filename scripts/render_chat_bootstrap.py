@@ -67,7 +67,7 @@ def _contents(root: Path) -> tuple[tuple[Path, bytes, bytes], ...]:
                             ('PATCHHARBOR_VERSION = ' + repr(versions[0])).encode(), program)
     if count != 1:
         raise ValueError('missing standalone helper version')
-    template = (root / "CHAT_INSTRUCTIONS.md").read_bytes()
+    template = (root / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_bytes()
     if not template or len(template) > 128 * 1024 or template.startswith(b"\xef\xbb\xbf"):
         raise ValueError("invalid chat template")
     text = template.decode("utf-8")

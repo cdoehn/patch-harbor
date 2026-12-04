@@ -30,7 +30,7 @@ def prepare(version, commit, output, workspace):
     proofs = verify_distributions(output,version,workspace/'distribution')
     pyz_sha = proofs['pyz']['runtime']['sha256']
     for kind in ('clean','dirty'):
-        done = subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/examples/verify_release_runtime.py'),
+        done = subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/development/examples/verify_release_runtime.py'),
             '--runtime',str(output/release_asset_names(version)[0]),'--sha256',pyz_sha,
             '--fixture-root',str(workspace/kind),'--case',kind],check=True,capture_output=True,text=True,timeout=600)
         (workspace/(kind+'-proof.json')).write_text(done.stdout,encoding='utf-8')

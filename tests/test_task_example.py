@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from docs.examples.prepare_task import prepare_task
+from docs.development.examples.prepare_task import prepare_task
 from patchharbor import api
 from patchharbor.cli import main
 from tests import execute_support

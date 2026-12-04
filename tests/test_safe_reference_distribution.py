@@ -37,7 +37,7 @@ def test_built_artifact_safe_export_and_offline_native_read(
     output = outside / 'output'
     output.mkdir()
     source = Path(__file__).resolve().parents[1]
-    shutil.copyfile(source / 'docs/examples/safe_reference_export.py', outside / 'example.py')
+    shutil.copyfile(source / 'docs/development/examples/safe_reference_export.py', outside / 'example.py')
     expected = {layer: {name: {'mode': mode, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data)}
                        for name, (mode, data) in files.items()} for layer, files in case.expected.items()}
     (outside / 'expected.json').write_text(json.dumps(expected))
@@ -113,7 +113,7 @@ print(json.dumps({'origin': api.__file__, 'kind': kind, 'contract': 1, 'runtime_
 @pytest.mark.parametrize('capability', ['missing_function', 'missing_field', None, 0, 2, True, '1'])
 def test_public_example_refuses_old_or_unknown_contract_before_any_export(monkeypatch, capability):
     from patchharbor import api
-    module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'docs/examples/safe_reference_export.py'))
+    module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'docs/development/examples/safe_reference_export.py'))
     if capability == 'missing_function':
         monkeypatch.delattr(api, 'integration_capabilities')
     else:

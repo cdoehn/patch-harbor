@@ -35,7 +35,7 @@ def _read_reference(path: Path) -> dict[str, object]:
         environment = json.loads(archive.read(ENVIRONMENT_NAME))
         context = json.loads(archive.read("context.json"))
         instructions = archive.read(CHAT_INSTRUCTIONS_NAME).decode("utf-8")
-        assert instructions.endswith((PROJECT_ROOT / CHAT_INSTRUCTIONS_NAME).read_text(encoding="utf-8"))
+        assert instructions.endswith((PROJECT_ROOT / "docs/development/templates" / CHAT_INSTRUCTIONS_NAME).read_text(encoding="utf-8"))
         assert environment["bundle_type"] == ("State" if json.loads(archive.read("logs/run.json"))["operation"] == "bundle" else "Result")
         assert environment["bundle_filename"] == path.name
         assert environment["bundle_suffix"] == context["bundle_suffix"]

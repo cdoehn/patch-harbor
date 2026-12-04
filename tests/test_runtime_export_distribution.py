@@ -39,7 +39,7 @@ def test_release_pyz_direct_consumer_without_result_bootstrap(tmp_path,case):
     build_release(artifacts)
     runtime=artifacts/f'patchharbor-{__version__}.pyz'
     digest=sha256(runtime.read_bytes()).hexdigest()
-    process=subprocess.run([sys.executable,'-I','-S','-B',str(PROJECT_ROOT/'docs/examples/verify_release_runtime.py'),
+    process=subprocess.run([sys.executable,'-I','-S','-B',str(PROJECT_ROOT/'docs/development/examples/verify_release_runtime.py'),
         '--runtime',str(runtime),'--sha256',digest,'--fixture-root',str(tmp_path/'fixture'),'--case',case],
         capture_output=True,text=True,timeout=120)
     assert process.returncode==0,process.stdout+process.stderr
@@ -52,7 +52,7 @@ def test_release_pyz_direct_consumer_without_result_bootstrap(tmp_path,case):
 
 def test_public_consumer_rejects_hash_before_import(tmp_path):
     runtime=tmp_path/'fake.pyz';runtime.write_bytes(b'not approved')
-    done=subprocess.run([sys.executable,'-I','-S','-B',str(PROJECT_ROOT/'docs/examples/verify_release_runtime.py'),
+    done=subprocess.run([sys.executable,'-I','-S','-B',str(PROJECT_ROOT/'docs/development/examples/verify_release_runtime.py'),
         '--runtime',str(runtime),'--sha256','0'*64,'--fixture-root',str(tmp_path/'fixture'),'--case','clean'],
         capture_output=True,text=True)
     assert done.returncode!=0 and not (tmp_path/'fixture').exists()
@@ -121,7 +121,7 @@ def test_windows_checkout_preserves_canonical_release_runtime(tmp_path):
     from tests.registration_support import create_repository,git
     repo=create_repository(tmp_path/'repository',with_commit=False)
     git(repo,'config','core.autocrlf','false')
-    for name in ('.gitattributes','pyproject.toml','README.md','LICENSE','CHAT_INSTRUCTIONS.md',
+    for name in ('.gitattributes','pyproject.toml','README.md','LICENSE',
                  'MANIFEST.in','build_backend.py'):
         (repo/name).write_bytes((PROJECT_ROOT/name).read_bytes())
     for name in ('src','docs','scripts','tools'):

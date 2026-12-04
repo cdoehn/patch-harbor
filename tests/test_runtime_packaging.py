@@ -174,7 +174,7 @@ def test_same_version_reinstallation_is_bound_to_loaded_producer(tmp_path, pin_b
     for generation in range(2):
         output = tmp_path / f"dist-{generation}"
         if generation:
-            template = source / "CHAT_INSTRUCTIONS.md"
+            template = source / "docs/development/templates/CHAT_INSTRUCTIONS.md"
             template.write_bytes(template.read_bytes() + b"\nUpdated producer.\n")
         _run([sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", str(output)], source, environment)
         wheel = next(output.glob("*.whl"))

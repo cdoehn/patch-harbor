@@ -26,7 +26,6 @@ from typing import NamedTuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RELEASE_INPUT_FILES = (
-    "CHAT_INSTRUCTIONS.md",
     "LICENSE",
     "README.md",
     "pyproject.toml",
@@ -193,7 +192,7 @@ def _packaged_chat_instructions(
             )
         root = next(iter(roots))
         try:
-            member = archive.getmember(f"{root}/CHAT_INSTRUCTIONS.md")
+            member = archive.getmember(f"{root}/docs/development/templates/CHAT_INSTRUCTIONS.md")
         except KeyError as exc:
             raise RuntimeError(
                 "source distribution is missing CHAT_INSTRUCTIONS.md"
@@ -239,7 +238,7 @@ def _audit_release_artifacts(wheel: Path, source_distribution: Path) -> None:
             "source-distribution filename does not match release metadata"
         )
 
-    expected_chat = (PROJECT_ROOT / "CHAT_INSTRUCTIONS.md").read_bytes()
+    expected_chat = (PROJECT_ROOT / "docs/development/templates/CHAT_INSTRUCTIONS.md").read_bytes()
     wheel_chat, source_chat = _packaged_chat_instructions(
         wheel,
         source_distribution,
