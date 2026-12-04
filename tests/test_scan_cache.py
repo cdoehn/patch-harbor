@@ -6,6 +6,8 @@ import sqlite3
 
 import pytest
 
+from patchharbor.errors import PatchHarborError
+
 from patchharbor import exchange, scan_cache
 from patchharbor.bundle_limits import bundle_size_scope
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy
@@ -64,7 +66,7 @@ def test_same_size_and_restored_mtime_cannot_reuse_content(world):
     os.utime(task, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
     second, = exchange.scan_exchange_directory(directory, paths=paths)
     assert second.identity != first.identity and second.kind is exchange.ExchangeArtifactKind.OTHER
-    with pytest.raises(Exception, match='changed during automatic discovery'):
+    with pytest.raises(PatchHarborError, match='changed during automatic discovery'):
         exchange.materialize_exchange_task(first, directory=directory)
 
 
@@ -112,6 +114,95 @@ def test_cache_failure_falls_back_without_resetting_replay(world, monkeypatch, f
     current, = exchange.scan_exchange_directory(directory, paths=paths)
     assert current.identity == first.identity and current.package is not None
     assert paths.exchange_state_path.read_bytes() == before
+
+
+@pytest.mark.parametrize('fault', ['busy', 'invalid_shape', 'wrong_checksum', 'future_kind', 'deep_json'])
+def test_invalid_or_busy_cache_does_not_change_admission(world, monkeypatch, fault):
+    paths, directory, task = world
+    first, = exchange.scan_exchange_directory(directory, paths=paths)
+    cache = scan_cache.ScanCache(paths, DEFAULT_RESOURCE_POLICY)
+    connection = sqlite3.connect(cache.path)
+    try:
+        if fault == 'busy':
+            connection.execute('BEGIN EXCLUSIVE')
+        else:
+            value = {'kind': 'task_bundle', 'selection': None} if fault == 'invalid_shape' else {'kind': 'future', 'selection': None}
+            raw = '[' * 1200 + ']' * 1200 if fault == 'deep_json' else json.dumps(value)
+            digest = '0' * 64 if fault == 'wrong_checksum' else sha256(raw.encode()).hexdigest()
+            connection.execute('UPDATE facts SET document=?,checksum=?', (raw, digest))
+            connection.commit()
+        current, = exchange.scan_exchange_directory(directory, paths=paths)
+        assert current.identity == first.identity and current.selection == first.selection
+        assert current.package is not None
+    finally:
+        connection.close()
+
+
+def test_same_prepared_build_namespace_reuses_sqlite_across_processes(world, monkeypatch):
+    import subprocess
+    import sys
+    paths, directory, task = world
+    monkeypatch.setattr(scan_cache, '_BUILD', 'pyz:' + 'b' * 64)
+    first, = exchange.scan_exchange_directory(directory, paths=paths)
+    script = """
+import json,sys
+from patchharbor import scan_cache
+from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
+from patchharbor.user_paths import registration_user_paths
+scan_cache._BUILD = 'pyz:' + 'b' * 64
+value = scan_cache.ScanCache(registration_user_paths(), DEFAULT_RESOURCE_POLICY).get(sys.argv[1])
+print(json.dumps(value))
+"""
+    result = subprocess.run([sys.executable, '-B', '-c', script, first.identity.sha256],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout)['selection']['repo_id'] == str(first.selection.repo_id)
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX mode/link boundary')
+@pytest.mark.parametrize('fault', ['database_link', 'sidecar_link', 'public_directory', 'hardlink'])
+def test_unsafe_cache_paths_are_not_followed_or_repaired(world, fault):
+    paths, directory, task = world
+    first, = exchange.scan_exchange_directory(directory, paths=paths)
+    cache = scan_cache.ScanCache(paths, DEFAULT_RESOURCE_POLICY)
+    external = directory.parent / 'unrelated'
+    external.write_bytes(b'keep these bytes')
+    if fault == 'database_link':
+        cache.path.unlink()
+        cache.path.symlink_to(external)
+    elif fault == 'sidecar_link':
+        cache.path.with_name(cache.path.name + '-journal').symlink_to(external)
+    elif fault == 'public_directory':
+        cache.root.chmod(0o755)
+    else:
+        cache.path.unlink()
+        os.link(external, cache.path)
+    current, = exchange.scan_exchange_directory(directory, paths=paths)
+    assert current.identity == first.identity and current.package is not None
+    assert external.read_bytes() == b'keep these bytes'
+    if fault == 'public_directory':
+        assert cache.root.stat().st_mode & 0o777 == 0o755
+
+
+def test_cache_eviction_does_not_remove_execution_history(world, monkeypatch):
+    paths, directory, task = world
+    first, = exchange.scan_exchange_directory(directory, paths=paths)
+    history = paths.exchange_state_path.read_bytes()
+    cache = scan_cache.ScanCache(paths, DEFAULT_RESOURCE_POLICY)
+    monkeypatch.setattr(scan_cache, 'MAX_ROWS', 2)
+    for value in ('a', 'b', 'c'):
+        cache.put(value * 64, {'kind': 'other', 'selection': None})
+    assert cache.get('a' * 64) is None and cache.get('c' * 64) is not None
+    assert paths.exchange_state_path.read_bytes() == history
+
+
+def test_interrupt_is_not_hidden_by_cache_fallback(world, monkeypatch):
+    paths, _, _ = world
+    cache = scan_cache.ScanCache(paths, DEFAULT_RESOURCE_POLICY)
+    def interrupted():
+        raise KeyboardInterrupt
+    monkeypatch.setattr(cache, '_open', interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        cache.get('a' * 64)
 
 
 @pytest.mark.parametrize('directory_name', [

@@ -85,9 +85,10 @@ class ScanCache:
         self.root = paths.state_directory / 'scan-cache'
         self.path = self.root / 'classifications-v1.sqlite3'
         self.scope = namespace(policy)
+        self.available = True
 
     def _open(self):
-        if sqlite3 is None:
+        if sqlite3 is None or not self.available:
             return None
         if path_kind(self.root) is PathKind.MISSING:
             try:
@@ -112,12 +113,14 @@ class ScanCache:
         connection = sqlite3.connect(_readwrite_database_uri(self.path), uri=True, timeout=0.02)
         try:
             connection.execute('PRAGMA trusted_schema=OFF')
+            connection.execute('PRAGMA temp_store=MEMORY')
             version = connection.execute('PRAGMA user_version').fetchone()[0]
             if version == 0:
                 if connection.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone():
                     connection.close()
                     return None
                 with connection:
+                    connection.execute('BEGIN IMMEDIATE')
                     connection.execute('CREATE TABLE facts (scope TEXT NOT NULL, digest TEXT NOT NULL, '
                         'document TEXT NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(scope,digest))')
                     connection.execute('PRAGMA user_version=1')
@@ -134,15 +137,17 @@ class ScanCache:
             raise
 
     def get(self, digest: str):
-        if sqlite3 is None:
+        if sqlite3 is None or not self.available:
             return None
         try:
             connection = self._open()
             if connection is None:
                 return None
             try:
-                row = connection.execute('SELECT document,checksum FROM facts WHERE scope=? AND digest=?',
-                                         (self.scope, digest)).fetchone()
+                row = connection.execute('SELECT document,checksum FROM facts WHERE scope=? AND digest=? '
+                    "AND typeof(document)='text' AND typeof(checksum)='text' AND length(checksum)=64 "
+                    'AND length(CAST(document AS BLOB)) <= ?',
+                    (self.scope, digest, MAX_DOCUMENT_BYTES)).fetchone()
                 if row is None:
                     return None
                 raw, checksum = row
@@ -154,10 +159,11 @@ class ScanCache:
             finally:
                 connection.close()
         except (sqlite3.Error, OSError, ValueError, UnicodeError, RecursionError):
+            self.available = False
             return None
 
     def put(self, digest: str, document: dict) -> None:
-        if sqlite3 is None:
+        if sqlite3 is None or not self.available:
             return
         raw = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False)
         if len(raw.encode()) > MAX_DOCUMENT_BYTES:
@@ -177,4 +183,5 @@ class ScanCache:
             finally:
                 connection.close()
         except (sqlite3.Error, OSError, ValueError, UnicodeError, RecursionError):
+            self.available = False
             return
