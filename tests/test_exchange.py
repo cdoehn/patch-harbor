@@ -208,8 +208,10 @@ def test_persistent_replay_identity_never_replaces_current_package_validation(tm
         return original(*args, **kwargs)
     monkeypatch.setattr(exchange_module, "_classify_content", observed)
     current = scan_exchange_directory(tmp_path, paths=paths)
-    assert calls == [patch] and current[0].identity == first[0].identity
-    assert current[0].package is not None
+    assert calls == [] and current[0].identity == first[0].identity
+    assert current[0].package is None  # Cached facts never carry executable payloads.
+    package = materialize_exchange_task(current[0], directory=tmp_path.resolve())
+    assert calls == [patch] and package.package_sha256 == first[0].identity.sha256
 
 
 def test_version_change_cannot_reuse_a_persisted_task_classification(tmp_path, monkeypatch):

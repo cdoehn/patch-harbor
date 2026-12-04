@@ -305,6 +305,21 @@ TOPICS = {
           Check installed executable/version, permissions, mount behavior and actual
           available RAM/disk. --force cannot repair corruption or notification support.
     ''',
+    'cache': '''
+        SCAN CACHE
+          SHA-256 remains the complete content identity. Each Exchange scan still
+          reads and hashes current file bytes; timestamps are never proof of equality.
+          A local SQLite cache reuses small classification facts for identical content
+          under the same tool build and resource policy. It stores no executable
+          payload, execution success or replay authorization. Execute, recovery and
+          archival retain their native fresh validation boundaries.
+          The cache is disposable; a missing, busy, incompatible or invalid cache
+          falls back to native classification. It is separate from durable replay
+          evidence. Monitor observations retain their independent read-only validation.
+          Installed canonical builds reuse it across restarts. Unprepared editable
+          sources deliberately use a process-local build namespace.
+          Performance measurements are a separate explicit development operation.
+    ''',
 }
 
 

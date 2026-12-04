@@ -23,7 +23,7 @@ from patchharbor.exchange_state import (
     load_exchange_state,
     merge_exchange_classifications,
 )
-from patchharbor.models import BundlePayload
+from patchharbor.models import BundlePayload, RepositoryId, GitObjectId, GitObjectFormat
 from patchharbor.task_package import (
     ValidatedTaskBundle,
     resolve_task_payloads,
@@ -37,6 +37,7 @@ from patchharbor.platform.filesystem import (
 from patchharbor.platform.paths import physically_canonicalize
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy
 from patchharbor.user_paths import RegistrationUserPaths
+from patchharbor.scan_cache import ScanCache
 from patchharbor.reference_reader import reference_kind_hint, read_reference_or_task_payloads
 from patchharbor.zip_payloads import ZipPayloadError
 
@@ -161,6 +162,7 @@ def _classify_content(
     content: bytes | None,
     *,
     resource_policy: ResourcePolicy,
+    captured_sha256: str | None = None,
 ) -> _ContentClassification:
     activity("IDENTIFY", f"Inspect content, not filename suffix: {path.name}")
     if content is None:
@@ -183,7 +185,7 @@ def _classify_content(
             payloads,
             resource_policy=resource_policy,
             package_path=path,
-            package_sha256=sha256(content).hexdigest(),
+            package_sha256=captured_sha256 if captured_sha256 is not None else sha256(content).hexdigest(),
             package_size=len(content),
         )
     except PatchHarborError as exc:
@@ -246,6 +248,7 @@ def classify_exchange_artifact(
         snapshot.identity.path,
         snapshot.content,
         resource_policy=resource_policy,
+        captured_sha256=snapshot.identity.sha256,
     )
     return _artifact_from_record(
         snapshot.identity.path,
@@ -279,6 +282,32 @@ def _top_level_regular_paths(directory: Path) -> tuple[Path, ...]:
     return tuple(regular_paths)
 
 
+
+def _cached_classification(document):
+    if type(document) is not dict or set(document) != {'kind', 'selection'}:
+        return None
+    try:
+        kind = ExchangeArtifactKind(document['kind'])
+        data = document['selection']
+        if kind is not ExchangeArtifactKind.TASK_BUNDLE:
+            return _ContentClassification(kind) if data is None else None
+        if type(data) is not dict or set(data) != {'repo_id', 'base_commit', 'state_fingerprint', 'fingerprint_algorithm'}:
+            return None
+        if not all(type(value) is str for value in data.values()):
+            return None
+        selection = ExchangeTaskSelection(RepositoryId(data['repo_id']),
+            GitObjectId(data['base_commit'], GitObjectFormat.for_hex_length(len(data['base_commit']))),
+            data['state_fingerprint'], data['fingerprint_algorithm'])
+        return _ContentClassification(kind, selection)
+    except (ValueError, TypeError):
+        return None
+
+
+def _classification_document(value):
+    return {'kind': value.kind.value, 'selection': None if value.selection is None else
+            {key: str(getattr(value.selection, key)) for key in
+             ('repo_id', 'base_commit', 'state_fingerprint', 'fingerprint_algorithm')}}
+
 def scan_exchange_directory(
     directory: Path,
     *,
@@ -297,6 +326,7 @@ def scan_exchange_directory(
         if initial_state is not None
         else {}
     )
+    scan_cache = ScanCache(paths, resource_policy) if paths is not None else None
     artifacts: list[ExchangeArtifact] = []
     uncached_records: list[ExchangeStateRecord] = []
 
@@ -315,13 +345,21 @@ def scan_exchange_directory(
             # hash-verified again before any repository mutation.
             continue
         cached = initial_records.get(snapshot.identity)
-        # Replay history is evidence of prior attempts, never authority for the
-        # current tool's package/version admission. Recheck the captured bytes.
-        classification = _classify_content(
-            snapshot.identity.path,
-            snapshot.content,
-            resource_policy=resource_policy,
-        )
+        # Replay is never a cache. Reuse classification only after reading all
+        # current bytes, under this loaded producer, version and policy namespace.
+        classification = (_cached_classification(scan_cache.get(snapshot.identity.sha256))
+                          if scan_cache is not None and snapshot.content is not None else None)
+        if classification is not None and cached is not None and (
+            cached.kind != classification.kind.value or cached.manifest != classification.selection
+        ):
+            classification = None
+        if classification is None:
+            classification = _classify_content(
+                snapshot.identity.path, snapshot.content, resource_policy=resource_policy,
+                captured_sha256=snapshot.identity.sha256,
+            )
+            if scan_cache is not None and snapshot.content is not None:
+                scan_cache.put(snapshot.identity.sha256, _classification_document(classification))
         record = _record_from_classification(snapshot, classification)
         if (cached is not None and cached.kind == "task_bundle"
                 and classification.kind is not ExchangeArtifactKind.TASK_BUNDLE):
@@ -398,6 +436,7 @@ def materialize_exchange_task(
         artifact.path,
         snapshot.content,
         resource_policy=resource_policy,
+        captured_sha256=snapshot.identity.sha256,
     )
     if (
         classification.kind is not ExchangeArtifactKind.TASK_BUNDLE

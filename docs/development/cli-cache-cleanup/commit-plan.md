@@ -61,3 +61,23 @@ The correction is bound to failure Result 15c4efe4-98d6-412a-95e4-8fce6c197d85
 Preserve the returned working state and all ten remaining phase IDs. Complete
 CLI-01.W with the repair and its full Apply gate, then continue the nine remaining
 states in order. No tests in Dev, profiling, push, tag, release or CI dispatch.
+
+## Correction bundle 128 — CACHE-01.W continuation
+
+Bundle 127 passed and committed CLI-01.W, CLI-02.R and CLI-03.C, ending at
+ac977ca743012db1fe747d10234fe5545e7c3da2. Their reports and commits are preserved.
+CACHE-01.W then failed: 4,039 passed, 18 failed, 16 skipped. All failures enter
+Path.as_uri on CPython 3.14, which lazily imports urllib.request and SSL under
+the installed-runtime tests' network-denial guard. No network request was made.
+
+Encode the SQLite filename URI directly from filesystem bytes without importing
+network modules. Preserve mode=rw, exact filenames (including URI metacharacters),
+private storage and cache fallback. Add a fresh-process regression that denies
+network-module imports and uses real SQLite with special native filenames.
+Propagate the repair through every remaining prepared state.
+
+Bind this continuation to failure Result d4a26c85-460b-47a5-9848-bc927d472429,
+SHA-256 fab5d7fa5f009b21c4c73318d68b482a3cbad8a973f34e9ef2e3d4b93f899c6d.
+Continue the seven remaining phase IDs, starting with CACHE-01.W. Each keeps its
+complete parallel Apply gate. Do not repeat the successful CLI prefix, reset
+Git, run Dev tests, profile, push, tag, release or dispatch CI.
