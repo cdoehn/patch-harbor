@@ -299,3 +299,25 @@ def test_current_proof_contract_cannot_hide_missing_cases_or_downgrade_evidence(
     with pytest.raises(ValueError): ci.run(COMMIT, 100, workspace=github.workspace)
     saved = json.loads((github.workspace/'evidence.json').read_bytes())
     assert saved['status'] == 'failed' and saved['dispatch_attempts'] == 0
+
+
+@pytest.mark.parametrize('target_kind', ['build', 'test'])
+@pytest.mark.parametrize('version', [1, 3, True, '2', None])
+def test_historical_or_invalid_ci_formats_cannot_be_accepted_or_rewritten(github, target_kind, version):
+    target = github.artifacts[0]
+    with ZipFile(BytesIO(github.blobs[target['id']])) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    name = 'patchharbor-build.json' if target_kind == 'build' else next(name for name in files if name.endswith('-tests.json'))
+    document = json.loads(files[name])
+    if version is None:
+        document.pop('format_version')
+    else:
+        document['format_version'] = version
+    files[name] = json.dumps(document).encode()
+    original = encode(files)
+    github.blobs[target['id']] = original
+    with pytest.raises(ValueError):
+        ci.run(COMMIT, 100, workspace=github.workspace)
+    assert github.blobs[target['id']] == original
+    receipt = json.loads((github.workspace / 'evidence.json').read_bytes())
+    assert receipt['status'] == 'failed' and receipt['dispatch_attempts'] == 0

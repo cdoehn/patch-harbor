@@ -92,3 +92,16 @@ def test_real_parallel_proof_errors_fail_the_run(tmp_path, fault):
     assert completed.returncode != 0, completed.stdout + completed.stderr
     if path.is_file():
         with pytest.raises(EvidenceError): validate(json.loads(path.read_bytes()))
+
+
+@pytest.mark.parametrize('version', [None, True, 1, 3, '2'])
+def test_current_report_contract_rejects_missing_old_future_and_typeless_versions(version):
+    report = version2()
+    if version is None:
+        report.pop('format_version')
+    else:
+        report['format_version'] = version
+    before = deepcopy(report)
+    with pytest.raises(EvidenceError):
+        validate(report)
+    assert report == before
