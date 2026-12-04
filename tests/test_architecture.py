@@ -332,7 +332,10 @@ def test_watcher_uses_public_api_with_an_isolated_worker_boundary() -> None:
             assert watcher <= ({'patchharbor_watcher.cli'} if module == 'patchharbor.cli_watcher' else set()), module
         else:
             core = {name for name in dependencies if name == "patchharbor" or name.startswith("patchharbor.")}
-            assert core <= allowed, module
+            # Only the console adapter shares passive installed operator text.
+            # Watcher services/worker still use only the public Core boundaries.
+            display_only = {'patchharbor.cli_help'} if module == 'patchharbor_watcher.cli' else set()
+            assert core <= allowed | display_only, module
             if module == "patchharbor_watcher.execute_boundary":
                 assert not core
             else:

@@ -84,7 +84,7 @@ def _add_configuration_commands(commands) -> None:
         "configure",
         help="configure the current repository settings",
         description=(
-            "Manage this repository's .patchharbor/config.json for Result "
+            "Manage this repository's .patchharbor/config.json for State and Result "
             "Bundles, automatic Execute discovery, and the optional watcher."
         ),
         epilog=(
@@ -267,7 +267,7 @@ def _add_package_commands(commands) -> None:
         _add_bundle_force(package_parser)
         package_parser.add_argument("task_zip", type=_explicit_package_path, metavar="TASK_ZIP")
         package_parser.add_argument("--json", action="store_true", dest="json_output",
-                                    help="write the version-3 machine-readable result")
+                                    help="write the version-4 machine-readable result")
         if name == "validate":
             binding = package_parser.add_mutually_exclusive_group()
             binding.add_argument("--repository", type=_explicit_package_path, metavar="REPOSITORY")
@@ -525,6 +525,14 @@ def _build_parser() -> argparse.ArgumentParser:
     monitor.add_argument('--once', action='store_true')
     monitor.add_argument('--json', action='store_true', dest='json_output')
     _add_fs_commands(commands)
+    from patchharbor.cli_help import TOPICS, complete_parser_help
+    manual = commands.add_parser('help', help='read the installed operator manual',
+        description='English operating instructions, examples and next steps; no repository access.',
+        epilog='Use patchharbor COMMAND --help for complete command options.')
+    manual.add_argument('topic', nargs='?', choices=tuple(TOPICS), default='workflow',
+                        help='manual topic (default: workflow)')
+    parser.epilog += " Read 'patchharbor help' for the workflow, or 'patchharbor help --help' for all manual topics."
+    complete_parser_help(parser)
     return parser
 
 

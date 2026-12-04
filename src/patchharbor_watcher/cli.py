@@ -67,6 +67,12 @@ def _build_parser() -> argparse.ArgumentParser:
     poll.add_argument('-i', '--interval', '--poll-interval', type=_poll_seconds,
                       default=DEFAULT_POLL_INTERVAL, metavar='SECONDS',
                       help='wait between completed checks; positive seconds, fractions allowed (default: 4)')
+    from patchharbor.cli_help import help_topic
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    parser.epilog = help_topic('watcher')
+    poll.description = "Poll configured Exchanges immediately, then wait between completed checks."
+    poll.formatter_class = argparse.RawDescriptionHelpFormatter
+    poll.epilog = help_topic('watcher')
     return parser
 
 
