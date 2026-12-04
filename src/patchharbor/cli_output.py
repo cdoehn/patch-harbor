@@ -16,7 +16,7 @@ from patchharbor.json_document import serialize_json_document
 from patchharbor.presentation import (
     PresentedCompletion,
     PresentedStatus,
-    StreamingConsole,
+    StreamingConsole, sanitize_visible_text,
 )
 from patchharbor.run_report import physical_absolute_path_text, sanitize_structured_text
 
@@ -106,6 +106,9 @@ def _write_execute_completion(
             )
             print(f"repository_path: {report.resolved_repository}", file=stdout)
             print(f"result_bundle_path: {report.result_bundle.path}", file=stdout)
+    if not json_output:
+        _write_guidance('execute', stderr, success=report.process_exit_code == 0,
+                        path=report.result_bundle.path, dry_run=report.dry_run)
     _write_emergency_diagnostics_notice(
         report.result_bundle.emergency_diagnostics_path,
         failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
@@ -200,4 +203,13 @@ def _write_command_error(
         ), stdout)
     else:
         print(format_tool_message(str(error)), file=stderr)
+        _write_guidance(command, stderr, success=False, reason=error.reason.value)
     return code
+
+
+def _write_guidance(command: str, stream: TextIO, *, success: bool = True,
+                    path=None, reason=None, dry_run=False, exchange_configured=None) -> None:
+    from patchharbor.cli_guidance import next_step, guidance_text
+    step = next_step(command, success=success, path=None if path is None else str(path),
+                     reason=reason, dry_run=dry_run, exchange_configured=exchange_configured)
+    print('Next: ' + sanitize_visible_text(guidance_text(step)), file=stream)

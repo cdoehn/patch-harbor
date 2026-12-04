@@ -36,6 +36,7 @@ from patchharbor.cli_output import (
     _write_command_error,
     _write_emergency_diagnostics_notice,
     _write_json_document,
+    _write_guidance,
 )
 
 
@@ -73,9 +74,11 @@ def _register_command(
             )
     except PatchHarborError as exc:
         print(format_tool_message(str(exc)), file=stderr)
+        _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
 
     write_context_block(context, stdout)
+    _write_guidance('register', stdout, path=path)
     return 0
 
 
@@ -125,6 +128,7 @@ def _package_command(
         if report is not None:
             print(f"binding_matches: {report.binding_matches}", file=stdout)
             print("not_checked: " + ", ".join(report.not_checked), file=stdout)
+        _write_guidance(command, stdout, path=path)
         for warning in info.warnings:
             print(format_tool_message(warning), file=stderr)
     return 0
@@ -167,10 +171,12 @@ def _pack_command(args: argparse.Namespace, *, stdout: TextIO, stderr: TextIO) -
         elif packed is not None:
             print(str(packed.path), file=stdout)
             print('sha256: ' + packed.package_sha256, file=stdout)
+            _write_guidance('pack', stdout, path=packed.path)
             for warning in packed.warnings:
                 print(format_tool_message(warning), file=stderr)
         else:
             print(format_tool_message(str(error)), file=stderr)
+            _write_guidance('pack', stderr, success=False, reason=error.reason.value)
         stdout.flush()
         stderr.flush()
     except (OSError, UnicodeError) as exc:
@@ -235,6 +241,7 @@ def _registry_list_command(
                 f"{repository.repository_path}",
                 file=stdout,
             )
+        _write_guidance("registry", stdout)
     return 0
 
 
@@ -271,6 +278,7 @@ def _context_command(
         )
     else:
         write_context_block(context, stdout)
+        _write_guidance('context', stdout, path=path)
     return 0
 
 
@@ -317,6 +325,7 @@ def _bundle_command(
     else:
         print(f"run_id: {shorten_identifier(result.run_id)}", file=stdout)
         print(f"State Bundle created: {result.path}", file=stdout)
+        _write_guidance("bundle", stdout, path=result.path)
     return 0
 
 
@@ -410,6 +419,8 @@ def _execute_command(
             return _write_execute_completion(
                 report, json_output=False, stdout=visible_stdout, stderr=visible_stderr,
             )
+        _write_guidance('execute', visible_stderr, success=report.process_exit_code == 0,
+                        path=report.result_bundle.path, dry_run=report.dry_run)
         _write_emergency_diagnostics_notice(
             report.result_bundle.emergency_diagnostics_path,
             failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
@@ -438,10 +449,12 @@ def _unregister_command(
             repo_id, repository_path = result.repo_id, result.repository_path
     except PatchHarborError as exc:
         print(format_tool_message(str(exc)), file=stderr)
+        _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
 
     print(f"repo_id: {shorten_identifier(repo_id)}", file=stdout)
     print(f"repository_path: {repository_path}", file=stdout)
+    _write_guidance("unregister", stdout)
     return 0
 
 
@@ -594,12 +607,15 @@ def _configuration_command(
             configuration_path = configuration.path
     except PatchHarborError as exc:
         print(format_tool_message(str(exc)), file=stderr)
+        _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
     _write_configuration(
         configuration_path, configuration.exchange_directory,
         bundle_suffix=configuration.bundle_suffix,
         archive_directory=configuration.archive_directory, stdout=stdout,
     )
+    _write_guidance('configure', stdout, exchange_configured=configuration.exchange_directory is not None,
+                    path=configuration_path.parent.parent)
     return 0
 
 
@@ -625,10 +641,12 @@ def _runtime_export_command(args: argparse.Namespace, *, stdout: TextIO, stderr:
         elif result is not None:
             print(result['path'], file=stdout)
             print('sha256: '+result['sha256'], file=stdout)
+            _write_guidance('runtime', stdout, path=result['path'])
             for warning in result['warnings']:
                 print(format_tool_message(warning), file=stderr)
         else:
             print(format_tool_message(str(error)), file=stderr)
+            _write_guidance("runtime", stderr, success=False)
         stdout.flush()
         stderr.flush()
     except (OSError, UnicodeError):
