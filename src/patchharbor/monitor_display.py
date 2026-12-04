@@ -125,12 +125,12 @@ def lines(document, session, *, width=100, height=35, now=None, frame=0, help_op
                [(f'Ansicht: {VIEW_NAMES[session.view]} · Fokus: {FOCUS_NAMES[session.focus]} · Suche: {session.match or "—"}', 'unknown')]]
     selected = session.selected(document)
     if help_open:
-        body = [('Tab: Repository / Liste / Detailtext · Pfeile, j/k, PgUp/PgDn: bewegen', ''),
-                ('1–7: Ansicht · l: zum aktiven Vorgang · v: kurze/volle IDs', ''),
-                ('g: Git-Details · a: Archiv · /: Suche · s: Sortierung', ''),
-                ('r: aktualisieren · ?: Hilfe schließen · q: nur diesen Viewer schließen', ''),
-                ('✓ Erfolg · × Fehler · Spinner aktiv · Lila Vorschau · Grau unbekannt/wartend', ''),
-                ('* Letzter Execute aus beobachteten Nachweisen; Historie kann unvollständig sein.', 'unknown')]
+        body = [('Tab: repository / list / detail text · Arrows, j/k, PgUp/PgDn: navigate', ''),
+                ('1–7: view · l: active operation · v: short/full IDs', ''),
+                ('g: Git details · a: archive · /: search · s: sort', ''),
+                ('r: refresh · ?: close help · q: close only this viewer', ''),
+                ('✓ success · × failure · spinner active · purple expected · gray unknown/waiting', ''),
+                ('* Last Execute from observed evidence; history may be incomplete.', 'unknown')]
     elif session.view == 'exchanges':
         body = exchange_details(document, session, now, frame)
     elif session.view in ('live', 'live-logs'):

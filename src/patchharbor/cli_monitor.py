@@ -42,7 +42,7 @@ def monitor_command(args, *, stdin, stdout, stderr):
                 document = details.attach(refresh.document, state)
                 display = render(document, state, width=width, height=height, color=color, help_open=help_open)
                 if width < 60 or height < 15:
-                    display = 'Terminal mindestens 60×15; q beendet.'
+                    display = 'Terminal must be at least 60×15; q quits.'
                 if search is not None:
                     display += '\n/ ' + safe_text(search) + '  [Enter / Esc]'
                 screen = (width, height, display)

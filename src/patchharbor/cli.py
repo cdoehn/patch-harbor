@@ -40,7 +40,7 @@ def _configure_utf8_standard_stream(stream: TextIO, *, errors: str) -> None:
         pass
 
 
-def main(
+def _main(
     argv: Sequence[str] | None = None,
     *,
     stdin: TextIO | None = None,
@@ -62,7 +62,8 @@ def main(
     args = parser.parse_args(argv)
     if args.command == 'help':
         from patchharbor.cli_help import help_topic
-        print(help_topic(args.topic), end='', file=actual_stdout)
+        from patchharbor.cli_style import render_help
+        print(render_help(help_topic(args.topic), actual_stdout), end='', file=actual_stdout)
         return 0
     if args.command == "apply":
         print("patchharbor apply is deprecated; use patchharbor execute.", file=actual_stderr)
@@ -168,6 +169,14 @@ def main(
             )
 
     parser.error("unsupported command")
+
+
+def main(argv: Sequence[str] | None = None, *, stdin: TextIO | None = None,
+         stdout: TextIO | None = None, stderr: TextIO | None = None) -> int:
+    from patchharbor.cli_style import human_style
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    with human_style(arguments):
+        return _main(arguments, stdin=stdin, stdout=stdout, stderr=stderr)
 
 
 if __name__ == "__main__":

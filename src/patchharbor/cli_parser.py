@@ -14,6 +14,13 @@ from patchharbor.api import DEFAULT_TIMEOUT_SECONDS
 class _ExactArgumentParser(argparse.ArgumentParser):
     """Disable argparse option abbreviations for the public CLI contract."""
 
+    def _print_message(self, message, file=None):
+        import sys
+        from patchharbor.cli_style import render_help
+        stream = sys.stderr if file is None else file
+        if message:
+            super()._print_message(render_help(message, stream), stream)
+
     def __init__(self, *args: object, **kwargs: object) -> None:
         kwargs.setdefault("allow_abbrev", False)
         super().__init__(*args, **kwargs)

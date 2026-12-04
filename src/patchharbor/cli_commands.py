@@ -12,6 +12,7 @@ import patchharbor.api as api
 from patchharbor.api import PatchHarborError, BundlePublicationStatus
 from patchharbor.context_output import context_json_result, write_context_block
 from patchharbor.errors import format_tool_message
+from patchharbor.cli_style import summary_heading
 from patchharbor.exit_status import ExitCode, exit_code_for_error
 from patchharbor.identifier_presentation import shorten_identifier
 from patchharbor.inspection_output import (
@@ -77,6 +78,7 @@ def _register_command(
         _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
 
+    summary_heading('Repository registered', stdout)
     write_context_block(context, stdout)
     _write_guidance('register', stdout, path=path)
     return 0
@@ -120,6 +122,7 @@ def _package_command(
         _write_json_document(_json_envelope(command, result=result, error=None,
                                             process_exit_code=0, output_version=4), stdout)
     else:
+        summary_heading("Task inspected" if report is None else "Task validated", stdout)
         print(f"package_sha256: {info.package_sha256}", file=stdout)
         print(f"package_size: {info.package_size}", file=stdout)
         print(f"entrypoint: {info.entrypoint}", file=stdout)
@@ -169,6 +172,7 @@ def _pack_command(args: argparse.Namespace, *, stdout: TextIO, stderr: TextIO) -
                 error=error, process_exit_code=code, output_version=4,
             ), stdout)
         elif packed is not None:
+            summary_heading("Task Bundle created", stdout)
             print(str(packed.path), file=stdout)
             print('sha256: ' + packed.package_sha256, file=stdout)
             _write_guidance('pack', stdout, path=packed.path)
@@ -234,6 +238,7 @@ def _registry_list_command(
             stdout,
         )
     else:
+        summary_heading("Registered repositories", stdout)
         for repository in result.repositories:
             print(
                 f"{shorten_identifier(repository.repo_id)}\t"
@@ -277,6 +282,7 @@ def _context_command(
             stdout,
         )
     else:
+        summary_heading("Repository state", stdout)
         write_context_block(context, stdout)
         _write_guidance('context', stdout, path=path)
     return 0
@@ -323,6 +329,7 @@ def _bundle_command(
             stdout,
         )
     else:
+        summary_heading("State Bundle created", stdout)
         print(f"run_id: {shorten_identifier(result.run_id)}", file=stdout)
         print(f"State Bundle created: {result.path}", file=stdout)
         _write_guidance("bundle", stdout, path=result.path)
@@ -452,6 +459,7 @@ def _unregister_command(
         _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
 
+    summary_heading("Registration removed", stdout)
     print(f"repo_id: {shorten_identifier(repo_id)}", file=stdout)
     print(f"repository_path: {repository_path}", file=stdout)
     _write_guidance("unregister", stdout)
@@ -609,6 +617,7 @@ def _configuration_command(
         print(format_tool_message(str(exc)), file=stderr)
         _write_guidance('operation', stderr, success=False, reason=exc.reason.value)
         return int(exit_code_for_error(exc))
+    summary_heading("Repository configuration", stdout)
     _write_configuration(
         configuration_path, configuration.exchange_directory,
         bundle_suffix=configuration.bundle_suffix,
@@ -639,6 +648,7 @@ def _runtime_export_command(args: argparse.Namespace, *, stdout: TextIO, stderr:
         if args.json_output:
             _write_json_document(document, stdout)
         elif result is not None:
+            summary_heading("Core runtime exported", stdout)
             print(result['path'], file=stdout)
             print('sha256: '+result['sha256'], file=stdout)
             _write_guidance('runtime', stdout, path=result['path'])

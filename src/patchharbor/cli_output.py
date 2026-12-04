@@ -212,4 +212,5 @@ def _write_guidance(command: str, stream: TextIO, *, success: bool = True,
     from patchharbor.cli_guidance import next_step, guidance_text
     step = next_step(command, success=success, path=None if path is None else str(path),
                      reason=reason, dry_run=dry_run, exchange_configured=exchange_configured)
-    print('Next: ' + sanitize_visible_text(guidance_text(step)), file=stream)
+    from patchharbor.cli_style import paint
+    print(paint('Next: ' + guidance_text(step), stream, 'next'), file=stream)
