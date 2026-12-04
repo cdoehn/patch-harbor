@@ -102,3 +102,23 @@ SHA-256 7d906adcfc636d9114f8d3659841ca617ae54dd0c8ec235f4dd7ea1282e2550a.
 Continue EVIDENCE-01.W, EVIDENCE-02.R, EVIDENCE-03.C and DOCS-01.C in that order,
 each with its own complete parallel Apply gate and real commit. No successful
 prefix is repeated; no Git reset, Dev tests, measurements, push, tag, release or CI.
+
+## Correction bundle 130 — EVIDENCE-03.C continuation
+
+Bundle 129 passed and committed EVIDENCE-01.W and EVIDENCE-02.R, ending at
+22828a794cda1854739071bd0fe92222b916c0d2. The worker fixture correction passed;
+the last completed full gate reported 4,097 passed and 16 skipped tests.
+Eight of the ten deliverables are committed. Their existing evidence remains.
+
+EVIDENCE-03.C stopped before its test gate: deleting the legacy helper left
+an extra blank line at the end of tools/acceptance_catalog.py. The regular
+git diff --check gate rejected that whitespace. Remove exactly that terminal
+blank line in both remaining states, retaining all prior work and gate checks.
+Also inspect each entire pending commit diff statically, including the already
+retained changes, so whitespace exposed only after a deletion is checked.
+
+Bind this continuation to failure Result 5b3c1d69-4ca2-4f95-9163-b2f7cbb4424e,
+SHA-256 20bac950a6d20f83ca834c3742daefa7ddb9019a2d595e1e2a802fe1efb336c1.
+Continue EVIDENCE-03.C then DOCS-01.C with their complete parallel Apply gates.
+Do not repeat the eight successful commits. No Dev tests, measurements, Git
+reset, push, tag, release or CI dispatch. EVIDENCE-03.C has no test result yet.

@@ -145,6 +145,5 @@ def equivalent(reference: dict, actual: dict) -> None:
         raise EvidenceError("Inputs or interpreter differ")
     if validate(reference) != validate(actual):
         raise EvidenceError("Test IDs, results, subtests or skips differ")
-    if (reference['format_version'] != actual['format_version']
-            or reference.get('proofs') != actual.get('proofs')):
+    if reference['proofs'] != actual['proofs']:
         raise EvidenceError('Evidence format or proof assignments differ')

@@ -87,11 +87,3 @@ def required_proofs(lane: Lane) -> frozenset[tuple[str, str]]:
         scopes.add('full')
     return frozenset((proof['id'], variant) for proof in PROOFS.values()
                      if proof['scope'] in scopes for variant in proof['required_variants'])
-
-
-def legacy_proofs(nodeids) -> dict[str, dict[str, str]]:
-    """Frozen format-1 names; new evidence uses explicit IDs on the test itself."""
-    nodes = set(nodeids)
-    return {node: {'id': proof['id'], 'variant': variant}
-            for proof in PROOFS.values() for variant in proof['variants']
-            if (node := proof['legacy_format1_node'].format(variant=variant)) in nodes}

@@ -9,42 +9,39 @@ from zipfile import BadZipFile, ZipFile
 import pytest
 from scripts import run_handoff_ci as ci
 from tools.test_results import report_digest
-from tools.acceptance_catalog import artifact_names, legacy_proofs
+from tools.acceptance_catalog import artifact_names, PROOFS
 
 COMMIT = 'a' * 40
 
 
+def proof_node(identity, variant):
+    return f'tests/proof_fixture.py::{identity}[{variant}]'
+
+
+def fixture_proofs(nodes):
+    # Synthetic test identities; acceptance is bound to explicit stable proofs.
+    identities = {proof_node(identity, variant): {'id': identity, 'variant': variant}
+                  for identity, proof in PROOFS.items() for variant in proof['variants']}
+    return {node: identities[node] for node in nodes if node in identities}
+
+
 def nodes_for(suite, platform):
-    nodes = [f'tests/test_probe.py::test_{suite}']
+    scopes = set()
     if suite in ('packaging', 'windows'):
-        nodes += ['tests/test_runtime_export_distribution.py::test_wheel_sdist_pyz_public_export_byte_equality']
-        # Frozen format-1 receipt identity; current tests use stable proof IDs.
-        nodes += [f'tests/test_pyz_result_e2e.py::test_first_production_result_uses_own_instruction_then_regular_pyz_execute[{kind}]' for kind in ('full', 'diff', 'mixed')]
-        nodes += [f'tests/test_runtime_packaging.py::test_standard_installation_and_three_offline_canonical_generations[{route}]' for route in ('wheel', 'source', 'sdist')]
-        nodes += ['tests/test_packaging_e2e.py::test_release_distributions_run_after_pipx_installation',
-                  'tests/test_python_variants.py::test_built_reader_variant_bootstraps_and_packs_in_fresh_stdlib_process[>=3.10]',
-                  'tests/test_runtime_bootstrap.py::test_uv_installed_runtime_works_outside_checkout']
+        scopes.add('all')
     if platform == 'Linux' and suite == 'packaging':
-        nodes += [f'tests/test_runtime_export_distribution.py::test_release_pyz_direct_consumer_without_result_bootstrap[{case}]' for case in ('clean','dirty')]
-        nodes += [f'tests/test_safe_reference_distribution.py::test_built_artifact_safe_export_and_offline_native_read[{route}-{kind}]'
-                  for route in ('wheel', 'pyz') for kind in ('clean', 'mixed', 'filter')]
-    if suite == 'e2e':
-        nodes += [f'tests/test_handoff_commit_sequence.py::test_real_diagnostic_and_commit_sequences_keep_gates_and_single_final_push[{n}]' for n in (0, 1, 3)]
+        scopes.update(('linux', 'uv'))
     if platform == 'Windows' and suite in ('platform', 'windows'):
-        nodes += ['tests/test_python_compat_windows.py::' + name for name in (
-            'test_native_legacy_handle_adapter_detects_real_change_with_restored_mtime',
-            'test_native_junction_is_rejected_without_new_pathlib_api',
-            'test_native_private_request_dacl_is_protected_and_inherited[named]',
-            'test_native_private_request_dacl_is_protected_and_inherited[random]')]
-        nodes += ['tests/test_bootstrap_python_compat.py::' + name for name in (
-            'test_native_bootstrap_detects_same_size_restored_mtime_change',
-            'test_native_bootstrap_rejects_junction_parent_without_pathlib_api',
-            'test_native_bootstrap_prepares_private_inheriting_dacl')]
-    return nodes
+        scopes.add('windows')
+    if suite == 'e2e':
+        scopes.add('full')
+    return [f'tests/test_probe.py::test_{suite}'] + [
+        proof_node(identity, variant) for identity, proof in PROOFS.items()
+        if proof['scope'] in scopes for variant in proof['variants']]
 
 
 def document(nodes, binding):
-    result = {'format_version': 2, 'proofs': legacy_proofs(nodes), 'run_id': 'fixture', 'binding': binding, 'mode': 'run',
+    result = {'format_version': 2, 'proofs': fixture_proofs(nodes), 'run_id': 'fixture', 'binding': binding, 'mode': 'run',
               'expected_workers': 2, 'started': ['gw0', 'gw1'], 'finished': {}, 'exitstatus': 0,
               'collections': {'gw0': nodes, 'gw1': nodes}, 'collection_reports': [], 'errors': [],
               'reports': [{'nodeid': node, 'when': when, 'outcome': 'passed', 'reason': '',
@@ -77,10 +74,10 @@ def reports(name, expected):
                    source_sha256='b' * 64, pytest='9.1.1', xdist='3.8.0')
     docker = name.startswith('patchharbor-docker-')
     build = dict(format_version=2, test_report_format=2, commit=COMMIT, commit_source='docker-build-context' if docker else 'checkout',
-                 binding=binding, version='1.3.0', requires_python='>=3.10', pyz_content_id='c' * 64,
+                 binding=binding, version='2.0.1', requires_python='>=3.10', pyz_content_id='c' * 64,
                  dependencies={n: '1.0' for n in ('pip', 'setuptools', 'build', 'wheel', 'pipx', 'pytest', 'pytest-xdist', 'pytest-timeout', 'tomli')},
                  artifacts=[dict(role=role, name=filename, size=123, sha256='d' * 64)
-                            for role, filename in artifact_names('1.3.0').items()])
+                            for role, filename in artifact_names('2.0.1').items()])
     files = {'patchharbor-build.json': json.dumps(build).encode()}
     suites = ('windows',) if engine == 'pwsh' else ('core', 'e2e', 'platform', 'packaging')
     for suite in suites:
@@ -179,9 +176,9 @@ def test_artifact_contract_rejects_incomplete_or_mismatched_proofs(github, fault
     if fault == 'wrong_python': doc['binding']['python'] = '3.12.1'
     if fault == 'changed_source': doc['binding']['source_sha256'] = 'f'*64
     if fault == 'missing_pyz_test':
-        doc = document([n for n in doc['collections']['gw0'] if 'own_instruction' not in n], doc['binding'])
+        doc = document([n for n in doc['collections']['gw0'] if 'pyz.own-instruction-execute' not in n], doc['binding'])
     if fault == 'skip_native':
-        row = next(r for r in doc['reports'] if 'native_legacy_handle' in r['nodeid'] and r['when'] == 'call')
+        row = next(r for r in doc['reports'] if '::windows.handle-change[' in r['nodeid'] and r['when'] == 'call')
         row.update(outcome='skipped', reason='not supported')
     if fault == 'serial':
         doc.update(started=[], finished={}, expected_workers=0, collections={'serial': doc['collections']['gw0']})
@@ -223,16 +220,12 @@ def test_invalid_machine_identifiers_do_not_create_workspace(github, commit, run
     assert not github.workspace.exists() and not github.calls
 
 
-def upgrade_reports(github):
-    """Format-2 fixtures deliberately rename every test, retaining only proof IDs."""
+def rename_report_nodes(github):
+    """Deliberately rename current fixture nodes while retaining explicit proof IDs."""
     for artifact in github.artifacts:
         with ZipFile(BytesIO(github.blobs[artifact['id']])) as archive:
             files = {n: archive.read(n) for n in archive.namelist()}
         build = json.loads(files['patchharbor-build.json'])
-        build.update(format_version=2, test_report_format=2)
-        roles = {name: role for role, name in artifact_names(build['version']).items()}
-        for row in build['artifacts']:
-            row['role'] = roles[row['name']]
         files['patchharbor-build.json'] = json.dumps(build).encode()
         for name in list(files):
             if not name.endswith('-tests.json'):
@@ -240,7 +233,7 @@ def upgrade_reports(github):
             doc = json.loads(files[name])
             original = doc['collections']['gw0']
             rename = {node: f'renamed/{name}.py::check_{i}' for i, node in enumerate(original)}
-            doc.update(format_version=2, proofs={rename[node]: proof for node, proof in legacy_proofs(original).items()})
+            doc['proofs'] = {rename[node]: proof for node, proof in doc['proofs'].items()}
             doc['collections'] = {worker: [rename[node] for node in nodes] for worker, nodes in doc['collections'].items()}
             for row in doc['reports']:
                 row['nodeid'] = rename[row['nodeid']]
@@ -250,7 +243,7 @@ def upgrade_reports(github):
 
 
 def test_current_ci_uses_explicit_proofs_after_all_test_paths_and_functions_are_renamed(github):
-    upgrade_reports(github)
+    rename_report_nodes(github)
     result = ci.run(COMMIT, 100, workspace=github.workspace)
     assert result['status'] == 'success' and result['format_version'] == 3
     assert result['dispatch_attempts'] == 0 and len(result['artifacts']) == 13
@@ -264,7 +257,7 @@ def test_current_ci_uses_explicit_proofs_after_all_test_paths_and_functions_are_
     'different_worker_proofs', 'missing_proofs', 'downgrade', 'build_format', 'artifact_role',
     'wrong_engine', 'duplicate_across_suites'])
 def test_current_proof_contract_cannot_hide_missing_cases_or_downgrade_evidence(github, fault):
-    upgrade_reports(github)
+    rename_report_nodes(github)
     target = next(row for row in github.artifacts if row['name'] == 'patchharbor-packaging-windows-2025-py3.10')
     with ZipFile(BytesIO(github.blobs[target['id']])) as archive:
         files = {n: archive.read(n) for n in archive.namelist()}
