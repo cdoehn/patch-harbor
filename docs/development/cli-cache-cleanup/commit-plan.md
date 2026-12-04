@@ -81,3 +81,24 @@ SHA-256 fab5d7fa5f009b21c4c73318d68b482a3cbad8a973f34e9ef2e3d4b93f899c6d.
 Continue the seven remaining phase IDs, starting with CACHE-01.W. Each keeps its
 complete parallel Apply gate. Do not repeat the successful CLI prefix, reset
 Git, run Dev tests, profile, push, tag, release or dispatch CI.
+
+## Correction bundle 129 — EVIDENCE-01.W continuation
+
+Bundle 128 passed and committed all three CACHE phases, ending at
+777a093c2f372d11c71f4d29580b27d6be1bca7c. Together with the three accepted CLI
+commits, six of the original ten deliverables are complete and preserved.
+EVIDENCE-01.W then stopped with 4,072 passed, one failed and 16 skipped tests.
+Its synthetic parallel report fixture omitted the now-required per-worker proof
+mapping. The current report validator correctly rejected this incomplete fixture.
+
+Complete the fixture for both busy and idle workers, independently copy proof
+maps, and exercise both empty and populated assignments. Check that the intact
+fixture is accepted before corrupting it, and reject missing or divergent proofs
+from either worker. Keep the product validator and full Apply gates unchanged.
+Propagate this correction through all four remaining prepared states.
+
+This continuation is bound to failure Result 62b1051f-e5a4-4298-afbe-5165014d3194,
+SHA-256 7d906adcfc636d9114f8d3659841ca617ae54dd0c8ec235f4dd7ea1282e2550a.
+Continue EVIDENCE-01.W, EVIDENCE-02.R, EVIDENCE-03.C and DOCS-01.C in that order,
+each with its own complete parallel Apply gate and real commit. No successful
+prefix is repeated; no Git reset, Dev tests, measurements, push, tag, release or CI.

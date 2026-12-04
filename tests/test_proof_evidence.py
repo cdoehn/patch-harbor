@@ -15,10 +15,13 @@ def version2():
     return document
 
 
-def test_neutral_validator_reads_historical_reports_but_keeps_proof_versions_distinct():
-    old, current = example(), version2()
-    assert validate(old) == validate(current)
-    equivalent(old, deepcopy(old)); equivalent(current, deepcopy(current))
+def test_neutral_validator_rejects_old_reports_and_binds_current_proofs():
+    current = version2()
+    equivalent(current, deepcopy(current))
+    old = deepcopy(current)
+    old['format_version'] = 1
+    old.pop('proofs')
+    with pytest.raises(EvidenceError): validate(old)
     with pytest.raises(EvidenceError): equivalent(old, current)
     changed = deepcopy(current); changed['proofs']['test_a.py::test_a']['variant'] = '1'
     with pytest.raises(EvidenceError): equivalent(current, changed)

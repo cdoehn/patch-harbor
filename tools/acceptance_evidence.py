@@ -1,7 +1,7 @@
 """Evaluate stable proof variants after complete report validation."""
 from __future__ import annotations
 
-from tools.acceptance_catalog import Lane, PROOFS, legacy_proofs, required_proofs
+from tools.acceptance_catalog import Lane, PROOFS, required_proofs
 from tools.test_results import EvidenceError, validate
 
 
@@ -10,8 +10,7 @@ def evaluate_proofs(documents: dict[str, dict], lane: Lane) -> list[dict]:
     for report_name, document in documents.items():
         signature = validate(document)
         outcomes = {node: outcome for node, outcome, _ in signature[2]}
-        assignments = (legacy_proofs(signature[0]) if document['format_version'] == 1
-                       else document['proofs'])
+        assignments = document['proofs']
         for node, proof in assignments.items():
             identity, variant = proof['id'], proof['variant']
             if identity not in PROOFS or variant not in PROOFS[identity]['variants']:

@@ -71,8 +71,10 @@ def test_real_parallel_reports_match_serial(tmp_path, workers):
     equivalent(json.loads(reference.read_text()), json.loads(report.read_text()))
 
 
-def worker_example() -> dict:
+def worker_example(*, proofs: dict | None = None) -> dict:
     result = example()
+    if proofs is not None:
+        result["proofs"] = deepcopy(proofs)
     result["expected_workers"] = 2
     result["collections"] = {key: ["test_a.py::test_a"] for key in ("gw0", "gw1")}
     result["started"] = ["gw0", "gw1"]
@@ -80,21 +82,41 @@ def worker_example() -> dict:
     for worker in result["started"]:
         reports = result["reports"] if worker == "gw0" else []
         result["finished"][worker] = {"run_id": result["run_id"], "binding": deepcopy(result["binding"]),
+                                      "proofs": deepcopy(result["proofs"]),
                                       "exitstatus": 0, "collection": result["collections"][worker],
                                       "collection_reports": [], "report_count": len(reports),
                                       "reports_sha256": report_digest(reports)}
     return result
 
 
-def test_idle_worker_must_still_complete():
-    result = worker_example(); validate(result)
+@pytest.mark.parametrize("proofs", [{}, {"test_a.py::test_a": {"id": "worker-proof", "variant": "default"}}])
+def test_idle_worker_must_still_complete(proofs):
+    result = worker_example(proofs=proofs); validate(result)
+    assert result["finished"]["gw1"]["report_count"] == 0
     del result["finished"]["gw1"]
     with pytest.raises(EvidenceError): validate(result)
+
+
+@pytest.mark.parametrize("proofs", [{}, {"test_a.py::test_a": {"id": "worker-proof", "variant": "default"}}])
+@pytest.mark.parametrize("worker", ["gw0", "gw1"])
+@pytest.mark.parametrize("fault", ["missing", "different"])
+def test_every_worker_must_confirm_the_same_proofs(proofs, worker, fault):
+    result = worker_example(proofs=proofs)
+    validate(result)
+    if fault == "missing":
+        del result["finished"][worker]["proofs"]
+    else:
+        result["finished"][worker]["proofs"]["test_a.py::test_a"] = {
+            "id": "unconfirmed-proof", "variant": "foreign"}
+    assert result["proofs"] == proofs
+    with pytest.raises(EvidenceError):
+        validate(result)
 
 
 @pytest.mark.parametrize("corruption", ["missing_worker", "crash", "missing_reports", "duplicate_report", "different_collection", "empty_collection", "duplicate_id", "changed_binding", "missing_completion", "wrong_run", "missing_teardown", "failed_setup", "failed_call", "failed_teardown", "xfail", "new_id", "no_errors_field", "missing_mode"])
 def test_incomplete_reports_never_become_green(corruption):
     result = worker_example()
+    validate(result)
     if corruption == "missing_worker": del result["collections"]["gw1"]
     elif corruption == "crash": result["errors"] = ["crash"]
     elif corruption == "missing_reports": result["reports"] = []

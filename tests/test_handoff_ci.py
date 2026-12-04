@@ -44,7 +44,7 @@ def nodes_for(suite, platform):
 
 
 def document(nodes, binding):
-    result = {'format_version': 1, 'run_id': 'fixture', 'binding': binding, 'mode': 'run',
+    result = {'format_version': 2, 'proofs': legacy_proofs(nodes), 'run_id': 'fixture', 'binding': binding, 'mode': 'run',
               'expected_workers': 2, 'started': ['gw0', 'gw1'], 'finished': {}, 'exitstatus': 0,
               'collections': {'gw0': nodes, 'gw1': nodes}, 'collection_reports': [], 'errors': [],
               'reports': [{'nodeid': node, 'when': when, 'outcome': 'passed', 'reason': '',
@@ -76,11 +76,11 @@ def reports(name, expected):
     binding = dict(platform=platform, python=python + '.1', windows_engine=engine,
                    source_sha256='b' * 64, pytest='9.1.1', xdist='3.8.0')
     docker = name.startswith('patchharbor-docker-')
-    build = dict(format_version=1, commit=COMMIT, commit_source='docker-build-context' if docker else 'checkout',
+    build = dict(format_version=2, test_report_format=2, commit=COMMIT, commit_source='docker-build-context' if docker else 'checkout',
                  binding=binding, version='1.3.0', requires_python='>=3.10', pyz_content_id='c' * 64,
                  dependencies={n: '1.0' for n in ('pip', 'setuptools', 'build', 'wheel', 'pipx', 'pytest', 'pytest-xdist', 'pytest-timeout', 'tomli')},
-                 artifacts=[dict(name='patchharbor-1.3.0' + suffix, size=123, sha256='d' * 64)
-                            for suffix in ('-py3-none-any.whl', '.tar.gz', '.pyz')])
+                 artifacts=[dict(role=role, name=filename, size=123, sha256='d' * 64)
+                            for role, filename in artifact_names('1.3.0').items()])
     files = {'patchharbor-build.json': json.dumps(build).encode()}
     suites = ('windows',) if engine == 'pwsh' else ('core', 'e2e', 'platform', 'packaging')
     for suite in suites:

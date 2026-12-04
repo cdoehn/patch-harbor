@@ -77,11 +77,10 @@ def save(path, document):
 
 def _build_evidence(data, expected, commit, docker):
     document = json.loads(data)
-    require(type(document.get('format_version')) is int and document['format_version'] in (1, 2)
+    require(type(document.get('format_version')) is int and document['format_version'] == 2
             and document.get('commit') == commit,
             'build evidence commit mismatch')
-    if document['format_version'] == 2:
-        require(document.get('test_report_format') == 2, 'invalid required test report format')
+    require(document.get('test_report_format') == 2, 'invalid required test report format')
     binding = document['binding']
     platform, python, engine = expected
     require(binding['platform'] == platform and binding['python'].startswith(python + '.')
@@ -102,8 +101,7 @@ def _build_evidence(data, expected, commit, docker):
     names = artifact_names(version)
     require(len(artifacts) == len(names) and {row['name'] for row in artifacts} == set(names.values()),
             'build artifact inventory incomplete')
-    if document['format_version'] == 2:
-        require({row.get('role'): row['name'] for row in artifacts} == names, 'build artifact roles differ')
+    require({row.get('role'): row['name'] for row in artifacts} == names, 'build artifact roles differ')
     require(all(type(row['size']) is int and row['size'] > 0 and re.fullmatch(r'[0-9a-f]{64}', row['sha256'])
                 for row in artifacts), 'build artifact hashes missing')
     return document

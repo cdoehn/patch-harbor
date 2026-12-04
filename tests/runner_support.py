@@ -26,7 +26,7 @@ def _environment_check_module():
 
 
 def example() -> dict:
-    return {"format_version": 1, "run_id": "example", "binding": {"source_sha256": "a"},
+    return {"format_version": 2, "proofs": {}, "run_id": "example", "binding": {"source_sha256": "a"},
             "mode": "run", "started": [], "finished": {},
             "exitstatus": 0, "expected_workers": 0, "collections": {"serial": ["test_a.py::test_a"]},
             "collection_reports": [], "errors": [], "reports": [
