@@ -6,6 +6,7 @@ and cached data never supplies executable payloads or an execution receipt.
 from __future__ import annotations
 
 from dataclasses import asdict
+from contextlib import contextmanager
 from hashlib import sha256
 import json
 import os
@@ -136,28 +137,33 @@ class ScanCache:
             connection.close()
             raise
 
+    @contextmanager
+    def _connection(self):
+        connection = self._open()
+        try:
+            yield connection
+        finally:
+            if connection is not None:
+                connection.close()
+
     def get(self, digest: str):
         if sqlite3 is None or not self.available:
             return None
         try:
-            connection = self._open()
-            if connection is None:
-                return None
-            try:
-                row = connection.execute('SELECT document,checksum FROM facts WHERE scope=? AND digest=? '
+            with self._connection() as connection:
+                if connection is None:
+                    return None
+                row = connection.execute(
+                    'SELECT document,checksum FROM facts WHERE scope=? AND digest=? '
                     "AND typeof(document)='text' AND typeof(checksum)='text' AND length(checksum)=64 "
                     'AND length(CAST(document AS BLOB)) <= ?',
                     (self.scope, digest, MAX_DOCUMENT_BYTES)).fetchone()
                 if row is None:
                     return None
                 raw, checksum = row
-                if type(raw) is not str or len(raw.encode()) > MAX_DOCUMENT_BYTES:
-                    return None
                 if sha256(raw.encode()).hexdigest() != checksum:
                     return None
                 return json.loads(raw)
-            finally:
-                connection.close()
         except (sqlite3.Error, OSError, ValueError, UnicodeError, RecursionError):
             self.available = False
             return None
@@ -169,10 +175,9 @@ class ScanCache:
         if len(raw.encode()) > MAX_DOCUMENT_BYTES:
             return
         try:
-            connection = self._open()
-            if connection is None:
-                return
-            try:
+            with self._connection() as connection:
+                if connection is None:
+                    return
                 with connection:
                     connection.execute('INSERT OR REPLACE INTO facts VALUES (?,?,?,?)',
                         (self.scope, digest, raw, sha256(raw.encode()).hexdigest()))
@@ -180,8 +185,6 @@ class ScanCache:
                     if count > MAX_ROWS:
                         connection.execute('DELETE FROM facts WHERE rowid IN '
                             '(SELECT rowid FROM facts ORDER BY rowid LIMIT ?)', (count - MAX_ROWS,))
-            finally:
-                connection.close()
         except (sqlite3.Error, OSError, ValueError, UnicodeError, RecursionError):
             self.available = False
             return
