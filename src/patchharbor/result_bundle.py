@@ -292,6 +292,19 @@ def _preserve_emergency_diagnostics(
         return None, True
 
 
+def _report_with_emergency_diagnostics(
+    run_directory: Path,
+    report: RunReport,
+) -> RunReport:
+    """Attach rescued diagnostics while preserving the original failure report."""
+    emergency_path, rescue_failed = _preserve_emergency_diagnostics(run_directory, report)
+    if rescue_failed:
+        return report
+    return report.with_bundle_publication(
+        report.result_bundle.with_emergency_diagnostics(emergency_path)
+    )
+
+
 def _manual_bundle_failure(
     error: PatchHarborError,
     *,
@@ -444,15 +457,7 @@ def create_execute_result_bundle(
             primary_outcome=primary_outcome,
             result_bundle=BundlePublicationResult.failed(str(exc)),
         )
-        emergency_path, rescue_failed = _preserve_emergency_diagnostics(
-            run_directory,
-            report,
-        )
-        if rescue_failed:
-            return report
-        return report.with_bundle_publication(
-            report.result_bundle.with_emergency_diagnostics(emergency_path)
-        )
+        return _report_with_emergency_diagnostics(run_directory, report)
     except (OSError, RuntimeError, TypeError, ValueError):
         report = _execute_report(
             session=session,
@@ -466,15 +471,7 @@ def create_execute_result_bundle(
                 "cannot create the Result Bundle"
             ),
         )
-        emergency_path, rescue_failed = _preserve_emergency_diagnostics(
-            run_directory,
-            report,
-        )
-        if rescue_failed:
-            return report
-        return report.with_bundle_publication(
-            report.result_bundle.with_emergency_diagnostics(emergency_path)
-        )
+        return _report_with_emergency_diagnostics(run_directory, report)
 
     _remove_private_run_directory(run_directory)
     return report
