@@ -39,7 +39,7 @@ from patchharbor.progress import (
     RequestStarted, ScriptPrepared,
 )
 from patchharbor.run_report import (
-    PrimaryResult, PrimaryResultKind, BundlePublicationResult, BundlePublicationStatus,
+    AttemptPersistenceResult, AttemptPersistenceStatus, PrimaryResult, PrimaryResultKind, BundlePublicationResult, BundlePublicationStatus,
     RunOperation, RunReport, RunTiming, RunToolError,
 )
 

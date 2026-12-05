@@ -86,6 +86,9 @@ def _write_execute_footer(
 ) -> int:
     """Write guidance and emergency diagnostics once, then return the run's exit code."""
     if not json_output:
+        persistence_error = report.attempt_persistence.error
+        if persistence_error is not None and persistence_error != report.completion_tool_error:
+            print(format_tool_message(f"attempt status could not be saved: {persistence_error.message}"), file=stderr)
         _write_guidance('execute', stderr, success=report.process_exit_code == 0,
                         path=report.result_bundle.path, dry_run=report.dry_run)
     _write_emergency_diagnostics_notice(

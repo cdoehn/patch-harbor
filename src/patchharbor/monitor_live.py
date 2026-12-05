@@ -98,7 +98,11 @@ class LiveObservationPublisher:
                 message = WATCH_LABELS[code]
             elif report.dry_run:
                 message = 'Validierung abgeschlossen · Dry-run' if report.success else 'Validierung fehlgeschlagen · Dry-run'
+            persistence_error = report.attempt_persistence.error
+            if persistence_error is not None:
+                message += ' · Verarbeitungsstatus nicht gespeichert'
             self.update(phase='completed', primary_result=report.primary_result.as_document(),
+                        last_error=None if persistence_error is None else persistence_error.message[:1024],
                         result_status=report.result_bundle.status.value,
                         result_path=str(report.result_bundle.path) if report.result_bundle.path else None,
                         automatic_status=automatic, activity_code=code, activity_status=status, activity_message=message)

@@ -878,3 +878,21 @@ Shared capture, writer, runtime-resource and verification helpers use `Reference
 names because both passive bundle kinds use them. Execute-specific result and
 recovery helpers retain their Result terminology. CLI commands and package formats
 are unchanged; old Python names are not retained as compatibility aliases.
+
+
+### Execute completion and attempt persistence
+
+`RunReport.execute_json_envelope()` uses output version **3**. Its result has
+`attempt_persistence` with `status` (`not_attempted`, `recorded`, `failed`) and
+`error` (null unless failed; the standard typed error document). Dry runs and
+Execute calls without an Exchange-attempt publisher report `not_attempted`.
+Explicit execution of a package in a configured Exchange can persist an attempt.
+The primary outcome, Result publication and final replay-ledger write are
+independent. A late ledger failure makes completion unsuccessful without
+reclassifying the child exit status or replacing the published Result Bundle.
+Exit priority is primary failure, publication failure, then persistence failure.
+
+`RunReport.as_run_document()` is publication-time evidence. It deliberately
+excludes subsequent ledger persistence and retains the exit status known at
+publication. Thus its bytes remain valid for recovery even when final ledger
+bookkeeping fails. The Execute completion reports the later failure separately.

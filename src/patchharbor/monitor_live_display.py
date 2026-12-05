@@ -75,6 +75,8 @@ def live_lines(document, session, *, height):
                 started = datetime.fromisoformat(data['entrypoint_started_at'].replace('Z', '+00:00'))
                 remaining = max(0, timeout - (datetime.now(timezone.utc) - started).total_seconds())
                 lines.append(('Bis Timeout höchstens ' + duration(remaining) + ' · keine Fertigstellungsprognose', 'unknown'))
+            if data.get('last_error'):
+                lines.append((data['last_error'], 'dirty'))
             primary = data.get('primary_result') or {}
             if activity(selected)['code'] == 'no-candidate' or data.get('automatic_status') == 'locked':
                 lines.append((activity(selected)['message'], 'waiting'))

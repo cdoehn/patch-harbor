@@ -551,6 +551,7 @@ def test_execute_json_is_closed_and_preserves_emergency_execution_files(
         "repository_path",
         "primary_result",
         "result_bundle",
+        "attempt_persistence",
     }
     assert set(result["primary_result"]) == {
         "kind",

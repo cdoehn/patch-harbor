@@ -85,7 +85,7 @@ def result_outcome(data: dict, *, uncertain: bool = False) -> Status:
     """A failed Result publication is a failure even after a successful script."""
     if uncertain or data.get('stale'):
         return 'unknown'
-    if data.get('error') or data.get('result_status') == 'failed':
+    if data.get('error') or data.get('last_error') or data.get('result_status') == 'failed':
         return 'failure'
     primary = data.get('primary_result')
     if primary:

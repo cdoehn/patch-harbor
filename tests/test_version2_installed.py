@@ -99,7 +99,7 @@ def test_installed_api_then_cli_complete_two_bound_rounds(version2_runtime, tmp_
     task = Path(proof['next_task'])
     assert sha256(task.read_bytes()).hexdigest() == proof['next_sha256']
     result = json.loads(_run(version2_runtime.cli('execute', task, '--json'), outside, environment))
-    assert result['success'] and result['command'] == 'execute' and result['output_version'] == 2
+    assert result['success'] and result['command'] == 'execute' and result['output_version'] == 3
     final, _ = read_reference(Path(result['result']['result_bundle']['path']))
     assert final.task_sha256 == proof['next_sha256'] and final.completed_commit is None
     assert final.runtime.artifact.sha256 == proof['runtime_sha256']

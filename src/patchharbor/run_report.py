@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 import math
@@ -725,6 +725,46 @@ class BundlePublicationResult:
         }
 
 
+class AttemptPersistenceStatus(str, Enum):
+    """Final replay-ledger bookkeeping, separate from execution and publication."""
+
+    NOT_ATTEMPTED = "not_attempted"
+    RECORDED = "recorded"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptPersistenceResult:
+    """Outcome of saving the final automatic-attempt status."""
+
+    status: AttemptPersistenceStatus = AttemptPersistenceStatus.NOT_ATTEMPTED
+    error: RunToolError | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, AttemptPersistenceStatus):
+            raise ValueError("attempt persistence requires a typed status")
+        if (self.status is AttemptPersistenceStatus.FAILED) != isinstance(self.error, RunToolError):
+            raise ValueError("only failed attempt persistence requires a tool error")
+        if self.error is not None and not isinstance(self.error, RunToolError):
+            raise ValueError("invalid attempt persistence error")
+
+    @classmethod
+    def recorded(cls) -> AttemptPersistenceResult:
+        return cls(AttemptPersistenceStatus.RECORDED)
+
+    @classmethod
+    def failed(cls, error: PatchHarborError) -> AttemptPersistenceResult:
+        return cls(AttemptPersistenceStatus.FAILED, RunToolError.from_error(error))
+
+    def as_document(self) -> dict[str, object]:
+        return {
+            "status": self.status.value,
+            "error": None if self.error is None else self.error.as_document(
+                emergency_diagnostics_path=None,
+            ),
+        }
+
+
 @dataclass(frozen=True)
 class RunReport:
     """Single source for persisted and machine-readable run completion data."""
@@ -739,6 +779,7 @@ class RunReport:
     primary_result: PrimaryResult
     result_bundle: BundlePublicationResult
     primary_tool_error: RunToolError | None = None
+    attempt_persistence: AttemptPersistenceResult = field(default_factory=AttemptPersistenceResult)
     # In-process automatic scheduling information; persisted Result/CLI schemas
     # remain unchanged. This is not evidence of a successful Execute.
     automatic: AutomaticExecuteResult | None = None
@@ -756,6 +797,11 @@ class RunReport:
                 raise ValueError("run repository conflicts with its context")
             if self.repo_id not in (None, self.context.repo_id):
                 raise ValueError("run repository ID conflicts with its context")
+        if not isinstance(self.attempt_persistence, AttemptPersistenceResult):
+            raise ValueError("run requires an attempt-persistence outcome")
+        if self.attempt_persistence.status is not AttemptPersistenceStatus.NOT_ATTEMPTED:
+            if self.operation is not RunOperation.EXECUTE or self.dry_run or not self.repository_resolved:
+                raise ValueError("attempt persistence requires a resolved, real Execute")
         if self.operation is RunOperation.EXECUTE:
             if self.repository_resolved != (self.context is not None):
                 raise ValueError(
@@ -870,7 +916,8 @@ class RunReport:
     def success(self) -> bool:
         """Semantic completion, independent of any command-line status mapping."""
         return (self.primary_result.success
-                and self.result_bundle.status is not BundlePublicationStatus.FAILED)
+                and self.result_bundle.status is not BundlePublicationStatus.FAILED
+                and self.attempt_persistence.status is not AttemptPersistenceStatus.FAILED)
 
     @property
     def process_exit_code(self) -> int:
@@ -879,6 +926,8 @@ class RunReport:
             operation=self.operation,
             primary_result=self.primary_result,
             result_bundle_status=self.result_bundle.status,
+            attempt_persistence_reason=(None if self.attempt_persistence.error is None
+                                        else self.attempt_persistence.error.reason),
         )
 
     @property
@@ -893,7 +942,15 @@ class RunReport:
             return RunToolError.bundle_publication_failure(
                 self.result_bundle.error or "cannot create the Result Bundle"
             )
+        if self.primary_result.success:
+            return self.attempt_persistence.error
         return None
+
+    def with_attempt_persistence(self, result: AttemptPersistenceResult) -> RunReport:
+        """Attach final bookkeeping without replacing any execution evidence."""
+        if self.attempt_persistence.status is not AttemptPersistenceStatus.NOT_ATTEMPTED:
+            raise ValueError("attempt persistence has already completed")
+        return replace(self, attempt_persistence=result)
 
     def with_bundle_publication(self, result: BundlePublicationResult) -> RunReport:
         return replace(self, result_bundle=result)
@@ -917,6 +974,7 @@ class RunReport:
         )
 
     def as_run_document(self) -> dict[str, object]:
+        """Publication-time evidence; later ledger writes cannot rewrite this view."""
         context = self.context
         return {
             "run_id": self.run_id_text,
@@ -945,7 +1003,10 @@ class RunReport:
             "execution_present": self.execution_present,
             "primary_result": self.primary_result.as_document(),
             "result_bundle": self.result_bundle.as_run_document(),
-            "process_exit_code": self.process_exit_code,
+            "process_exit_code": completed_process_exit_code(
+                operation=self.operation, primary_result=self.primary_result,
+                result_bundle_status=self.result_bundle.status,
+            ),
         }
 
     def execute_result(self) -> dict[str, object]:
@@ -965,6 +1026,7 @@ class RunReport:
             ),
             "primary_result": self.primary_result.as_execute_document(),
             "result_bundle": self.result_bundle.as_execute_document(),
+            "attempt_persistence": self.attempt_persistence.as_document(),
         }
 
     def execute_json_envelope(self) -> dict[str, object]:
@@ -972,7 +1034,7 @@ class RunReport:
         if self.operation is not RunOperation.EXECUTE:
             raise ValueError("run report is not an execute result")
         return {
-            "output_version": 2,
+            "output_version": 3,
             "command": "execute",
             "success": self.success,
             "result": self.execute_result(),

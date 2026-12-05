@@ -35,7 +35,7 @@ def test_documented_prepare_and_explicit_execute_with_suffix(repository, tmp_pat
     stdout, stderr = StringIO(), StringIO()
     assert main([command,str(task.path),'--json'],stdout=stdout,stderr=stderr)==0
     document = json.loads(stdout.getvalue())
-    assert document['command']=='execute' and document['output_version']==2
+    assert document['command']=='execute' and document['output_version']==3
     assert (root/'example.txt').read_text()=='executed'
     assert git(root,'rev-parse','HEAD').stdout==before
     if command=='apply':

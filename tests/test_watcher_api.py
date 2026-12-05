@@ -20,7 +20,7 @@ from tests.registration_support import create_repository, set_isolated_user_envi
 @pytest.mark.parametrize("code", [0, 10, 11, 23, 124, 130])
 def test_worker_calls_public_automatic_api_once_and_transports_report(monkeypatch, code):
     calls = []
-    envelope = {"output_version": 2, "command": "execute", "success": code == 0,
+    envelope = {"output_version": 3, "command": "execute", "success": code == 0,
                 "result": {"opaque": "Größe / 日本語"}, "error": None,
                 "process_exit_code": code}
     report = SimpleNamespace(

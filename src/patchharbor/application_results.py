@@ -26,7 +26,7 @@ from patchharbor.result_bundle import (
     create_state_bundle,
 )
 from patchharbor.result_resources import PinnedReferenceResources
-from patchharbor.run_report import ExecutePrimaryOutcome, RunReport, RunSession
+from patchharbor.run_report import AttemptPersistenceResult, ExecutePrimaryOutcome, RunReport, RunSession
 from patchharbor.application_exchange import _maintain_bundle_exchange
 
 
@@ -91,13 +91,10 @@ def _publish_attempt_outcome(
     publisher: Callable[[bool, GitObjectId | None], None] | None,
     *,
     succeeded: bool,
-    execution_log: bytes | None = None,
-    actual_context: RepositoryContext | None = None,
-    completed_report: RunReport | None = None,
-) -> None:
-    """Persist one automatic outcome or complete it as a PatchHarbor failure."""
+) -> AttemptPersistenceResult:
+    """Record final bookkeeping without changing the execution/publication outcomes."""
     if publisher is None:
-        return
+        return AttemptPersistenceResult()
     try:
         completed_commit = None
         if succeeded:
@@ -114,24 +111,8 @@ def _publish_attempt_outcome(
                 pass
         publisher(succeeded, completed_commit)
     except PatchHarborError as error:
-        if completed_report is not None:
-            # The successful execution bundle is already published and pinned.
-            # Do not overwrite it or attempt another bundle with the same name.
-            report = RunReport.completed_execute(
-                timing=completed_report.timing, dry_run=completed_report.dry_run,
-                context=completed_report.context, repository=completed_report.repository,
-                repo_id=completed_report.repo_id, warnings=completed_report.warnings,
-                primary_outcome=ExecutePrimaryOutcome.from_tool_error(error),
-                result_bundle=completed_report.result_bundle,
-            )
-        else:
-            report = _complete_mutation_result_bundle(
-                mutation_gate,
-                primary_outcome=ExecutePrimaryOutcome.from_tool_error(error),
-                execution_log=execution_log,
-                actual_context=actual_context,
-            )
-        raise report.reported_error() from error
+        return AttemptPersistenceResult.failed(error)
+    return AttemptPersistenceResult.recorded()
 
 
 def _complete_entrypoint_execution(
@@ -153,13 +134,11 @@ def _complete_entrypoint_execution(
         execution_log=(execution.output if execution.entrypoint_started else None),
         before_result_publication=before_result_publication,
     )
-    _publish_attempt_outcome(
+    report = report.with_attempt_persistence(_publish_attempt_outcome(
         mutation_gate,
         publish_attempt_outcome,
         succeeded=primary_outcome.result.success,
-        execution_log=(execution.output if execution.entrypoint_started else None),
-        completed_report=report,
-    )
+    ))
 
     if execution.patchharbor_error is not None:
         raise report.reported_error()

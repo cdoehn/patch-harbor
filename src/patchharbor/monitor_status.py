@@ -154,5 +154,12 @@ def last_result(repo, document, now=None):
     stamp, data, uncertain = max(candidates, key=lambda item: timestamp(item[0]) or datetime.min.replace(tzinfo=timezone.utc))
     primary = data.get('primary_result') or {}
     status = result_outcome(data, uncertain=uncertain)
-    detail = 'Result fehlgeschlagen' if data.get('result_status') == 'failed' else ('Exit ' + str(primary['entrypoint_exit_code'])) if status == 'failure' and primary.get('entrypoint_exit_code') is not None else ''
+    if data.get('result_status') == 'failed':
+        detail = 'Result fehlgeschlagen'
+    elif data.get('last_error'):
+        detail = data['last_error']
+    elif status == 'failure' and primary.get('entrypoint_exit_code') is not None:
+        detail = 'Exit ' + str(primary['entrypoint_exit_code'])
+    else:
+        detail = ''
     return (detail + ' · ' if detail else '') + age(stamp, now), status

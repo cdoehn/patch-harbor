@@ -63,7 +63,7 @@ def test_invalid_generations_never_reach_repository_or_execution(tmp_path, monke
         stdout = StringIO()
         code = main([command, str(task), '--json'], stdout=stdout, stderr=StringIO())
         result = json.loads(stdout.getvalue())
-        assert code != 0 and result['output_version'] == 2 and result['command'] == 'execute'
+        assert code != 0 and result['output_version'] == 3 and result['command'] == 'execute'
         assert result['result']['primary_result']['entrypoint_started'] is False
         assert result['result']['repository_resolved'] is False
 
@@ -110,7 +110,7 @@ def test_state_task_execute_result_roundtrip_keeps_actual_outcome(
     status = main(arguments, stdout=output, stderr=error)
     document = json.loads(output.getvalue())
     assert status == document['process_exit_code'] == (0 if dry_run else exit_code)
-    assert document['output_version'] == 2 and document['command'] == 'execute'
+    assert document['output_version'] == 3 and document['command'] == 'execute'
     assert document['success'] is (dry_run or exit_code == 0)
     if command == 'apply': assert error.getvalue()  # notice channel, not wording
     assert (root / 'entrypoint-ran').exists() is (not dry_run)

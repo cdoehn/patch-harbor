@@ -303,6 +303,7 @@ def test_dry_run_rejects_a_non_zip_with_closed_execute_result(
         "repository_path",
         "primary_result",
         "result_bundle",
+        "attempt_persistence",
     }
     assert result["repository_resolved"] is False
     assert result["repo_id"] is None

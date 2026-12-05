@@ -25,6 +25,7 @@ def test_completed_observation_cannot_remain_active_despite_stale_live_flag():
 
 @pytest.mark.parametrize('data,outcome,semantic', [
     ({'primary_result': {'success': True}, 'result_status': 'created'}, 'success', 'clean'),
+    ({'primary_result': {'success': True}, 'result_status': 'created', 'last_error': 'ledger failed'}, 'failure', 'dirty'),
     ({'primary_result': {'success': True}, 'result_status': 'failed'}, 'failure', 'dirty'),
     ({'primary_result': {'success': False}, 'result_status': 'created'}, 'failure', 'dirty'),
     ({'primary_result': {'success': True}, 'stale': True}, 'unknown', 'unknown'),

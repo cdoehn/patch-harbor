@@ -228,13 +228,6 @@ def _require_payload_mutation(
 
     if result.success:
         return
-    if result.failure_kind is not MutationFailureKind.STATE_MISMATCH:
-        _publish_attempt_outcome(
-            mutation_gate,
-            publish_attempt_outcome,
-            succeeded=False,
-            actual_context=result.context,
-        )
     error = result.error
     if error is None:
         raise RuntimeError("failed mutation result has no error")
@@ -243,6 +236,10 @@ def _require_payload_mutation(
         primary_outcome=ExecutePrimaryOutcome.from_tool_error(error),
         actual_context=result.context,
     )
+    if result.failure_kind is not MutationFailureKind.STATE_MISMATCH:
+        report = report.with_attempt_persistence(_publish_attempt_outcome(
+            mutation_gate, publish_attempt_outcome, succeeded=False,
+        ))
     raise report.reported_error()
 
 

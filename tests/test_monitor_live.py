@@ -110,6 +110,8 @@ def test_actual_execute_publishes_effective_timeout_output_and_result(tmp_path, 
     assert report.success and events
     final = wait_for(lambda: (r if r.get('completed') else None) if (r := instance(row['instance_id'])) else None)
     assert final['data']['primary_result']['entrypoint_exit_code'] == 0
+    from patchharbor.monitor_session import result_semantic
+    assert result_semantic(final['data']) == 'clean'
     assert final['data']['result_status'] == 'created'
     assert final['data']['run_id'] == str(report.run_id)
     assert 'live-end' in final['log_tail']
@@ -306,3 +308,35 @@ def test_watcher_publishes_observed_targets_and_quiet_deadlines(tmp_path):
     assert target['directory'] == str(h.a) and target['quiet_until'] > 0
     assert target['blocked_on'] is None
     assert updates[-2:] == [{'phase': 'stopped'}, {'closed': True}]
+
+
+
+def test_ledger_failure_remains_visible_without_erasing_successful_execution(tmp_path, monkeypatch):
+    import json
+    import zipfile
+    import patchharbor.application_exchange as exchange_application
+    from patchharbor.errors import task_bundle_error
+    (root, context), = registered(tmp_path, monkeypatch)
+    path = tmp_path / 'exchange' / 'ledger-failure.zip'
+    _write_custom_package(path, {key: str(getattr(context, key)) for key in ('repo_id', 'base_commit', 'state_fingerprint')},
+        posix_entrypoint='exit 0', powershell_entrypoint='exit 0')
+    def fail(*args, **kwargs):
+        raise task_bundle_error('controlled attempt status write failure')
+    monkeypatch.setattr(exchange_application, 'mark_exchange_execute_finished', fail)
+    report = api.execute(path)
+    assert report.success is False
+    assert report.primary_result.entrypoint_exit_code == 0
+    assert report.result_bundle.status is api.BundlePublicationStatus.CREATED
+    assert report.attempt_persistence.status is api.AttemptPersistenceStatus.FAILED
+    assert report.process_exit_code == 10
+    with zipfile.ZipFile(report.result_bundle.path) as archive:
+        evidence = json.loads(archive.read('logs/run.json'))
+    assert evidence['primary_result']['success'] is True
+    assert evidence['process_exit_code'] == 0
+    final = wait_for(lambda: next((row for row in api.monitor_live()['instances']
+        if row['data'].get('run_id') == str(report.run_id) and row['completed']), None))
+    assert final['activity']['status'] == 'failure'
+    assert 'controlled attempt status write failure' in final['data']['last_error']
+    assert final['data']['primary_result']['entrypoint_exit_code'] == 0
+    from patchharbor.monitor_session import result_semantic
+    assert result_semantic(final['data']) == 'dirty'

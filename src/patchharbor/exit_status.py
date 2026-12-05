@@ -88,6 +88,7 @@ def primary_process_exit_code(result: PrimaryOutcomeView) -> int:
 
 def completed_process_exit_code(
     *, operation: str, primary_result: PrimaryOutcomeView, result_bundle_status: str,
+    attempt_persistence_reason: FailureReason | None = None,
 ) -> int:
     """Preserve existing completion priority for every numeric wire consumer."""
     if operation == "bundle":
@@ -95,4 +96,6 @@ def completed_process_exit_code(
                 else int(ExitCode.RESULT_BUNDLE_ERROR))
     if primary_result.success and result_bundle_status == "failed":
         return int(ExitCode.RESULT_BUNDLE_ERROR)
+    if primary_result.success and attempt_persistence_reason is not None:
+        return int(exit_code_for_reason(attempt_persistence_reason))
     return primary_process_exit_code(primary_result)

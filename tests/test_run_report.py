@@ -18,6 +18,7 @@ from patchharbor.models import (
     RepositoryPath,
 )
 from patchharbor.run_report import (
+    AttemptPersistenceResult, AttemptPersistenceStatus,
     ExecutePrimaryOutcome,
     PrimaryResult,
     PrimaryResultKind,
@@ -761,6 +762,7 @@ def test_execute_result_reports_dry_run_without_execution(tmp_path: Path) -> Non
         "repository_path",
         "primary_result",
         "result_bundle",
+        "attempt_persistence",
     }
     assert result["repository_resolved"] is True
     assert result["repo_id"] == str(context.repo_id)
@@ -806,3 +808,98 @@ def test_core_outcomes_store_reasons_not_numeric_tool_statuses() -> None:
     )
     assert failure.result.failure_reason is FailureReason.SOURCE_ERROR
     assert failure.tool_error.reason is FailureReason.SOURCE_ERROR
+
+
+@pytest.mark.parametrize("outcome, bundle_failed, expected_code", [
+    (ExecutePrimaryOutcome.entrypoint_success(), False, 10),
+    (ExecutePrimaryOutcome.entrypoint_success(), True, 11),
+    (ExecutePrimaryOutcome.entrypoint_exit(23), False, 23),
+    (ExecutePrimaryOutcome.entrypoint_exit(23), True, 23),
+    (ExecutePrimaryOutcome.timeout(), False, 124),
+    (ExecutePrimaryOutcome.interrupted(), False, 130),
+])
+def test_late_ledger_failure_preserves_execution_and_published_evidence(
+    tmp_path, outcome, bundle_failed, expected_code,
+):
+    context = _context(tmp_path)
+    bundle = (BundlePublicationResult.failed("publication failed") if bundle_failed
+              else BundlePublicationResult.created(tmp_path / "result.zip"))
+    published = RunReport.completed_execute(
+        timing=_timing(), dry_run=False, context=context,
+        repository=context.repository_path, repo_id=context.repo_id,
+        warnings=(), primary_outcome=outcome, result_bundle=bundle,
+    )
+    evidence = published.as_run_document()
+    error = PatchHarborError("ledger write failed", FailureReason.TASK_BUNDLE_ERROR)
+    completed = published.with_attempt_persistence(AttemptPersistenceResult.failed(error))
+    assert completed.primary_result is published.primary_result
+    assert completed.result_bundle is published.result_bundle
+    assert completed.as_run_document() == evidence
+    assert completed.process_exit_code == expected_code
+    assert completed.success is False
+    document = completed.execute_json_envelope()
+    assert document["output_version"] == 3
+    assert document["process_exit_code"] == expected_code
+    assert document["result"]["primary_result"] == outcome.result.as_execute_document()
+    assert document["result"]["attempt_persistence"]["error"]["patchharbor_error_code"] == 10
+    assert document["result"]["attempt_persistence"]["status"] == "failed"
+    with pytest.raises(ValueError, match="already completed"):
+        completed.with_attempt_persistence(AttemptPersistenceResult.recorded())
+
+
+@pytest.mark.parametrize("status, error", [
+    ("recorded", None),
+    (AttemptPersistenceStatus.FAILED, None),
+    (AttemptPersistenceStatus.RECORDED, object()),
+])
+def test_attempt_persistence_rejects_contradictory_outcomes(status, error):
+    with pytest.raises(ValueError):
+        AttemptPersistenceResult(status, error)
+
+
+@pytest.mark.parametrize("exit_code", [0, 23])
+def test_application_publishes_once_and_retains_child_outcome_on_ledger_failure(
+    tmp_path, monkeypatch, exit_code,
+):
+    from types import SimpleNamespace
+    import patchharbor.application_results as application_results
+    from patchharbor.execution import ScriptExecutionResult
+
+    context = _context(tmp_path)
+    published = []
+    saved = []
+    def publish(gate, *, primary_outcome, **kwargs):
+        report = RunReport.completed_execute(
+            timing=_timing(), dry_run=False, context=context,
+            repository=context.repository_path, repo_id=context.repo_id,
+            warnings=(), primary_outcome=primary_outcome,
+            result_bundle=BundlePublicationResult.created(tmp_path / "result.zip"),
+        )
+        published.append(report)
+        return report
+    def no_snapshot(*args):
+        raise OSError("optional receipt unavailable")
+    def refuse_ledger(succeeded, commit):
+        saved.append((succeeded, commit))
+        raise PatchHarborError("ledger write failed", FailureReason.TASK_BUNDLE_ERROR)
+    monkeypatch.setattr(application_results, "_complete_mutation_result_bundle", publish)
+    monkeypatch.setattr(application_results, "capture_consistent_repository_snapshot", no_snapshot)
+    gate = SimpleNamespace(resolved=SimpleNamespace(repository=tmp_path, repo_id=context.repo_id))
+    execution = ScriptExecutionResult.exited(exit_code, b"entrypoint output")
+    if exit_code == 0:
+        with pytest.raises(PatchHarborError) as caught:
+            application_results._complete_entrypoint_execution(
+                gate, execution, publish_attempt_outcome=refuse_ledger,
+            )
+        completed = caught.value.run_report
+    else:
+        completed = application_results._complete_entrypoint_execution(
+            gate, execution, publish_attempt_outcome=refuse_ledger,
+        )
+    assert len(published) == 1
+    assert saved == [(exit_code == 0, None)]
+    assert completed.primary_result.entrypoint_exit_code == exit_code
+    assert completed.primary_result.entrypoint_started is True
+    assert completed.as_run_document() == published[0].as_run_document()
+    assert completed.result_bundle is published[0].result_bundle
+    assert completed.process_exit_code == (10 if exit_code == 0 else exit_code)
