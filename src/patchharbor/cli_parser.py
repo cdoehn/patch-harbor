@@ -86,6 +86,29 @@ def _pack_entrypoint(value: str) -> str:
     return value
 
 
+def _add_repository_argument(parser, *, help_text: str) -> None:
+    parser.add_argument(
+        "repository", type=Path, nargs="?", metavar="REPOSITORY", help=help_text,
+    )
+
+
+def _add_json_output(parser, *, help_text: str | None = None) -> None:
+    parser.add_argument(
+        "--json", action="store_true", dest="json_output", help=help_text,
+    )
+
+
+def _add_output_directory(parser, *, help_text: str) -> None:
+    parser.add_argument("--output-dir", type=Path, metavar="DIRECTORY", help=help_text)
+
+
+def _add_execution_timeout(parser, *, help_text: str) -> None:
+    parser.add_argument(
+        "--timeout", type=_positive_seconds, default=DEFAULT_TIMEOUT_SECONDS,
+        metavar="SECONDS", help=help_text,
+    )
+
+
 def _add_configuration_commands(commands) -> None:
     configure_parser = commands.add_parser(
         "configure",
@@ -174,13 +197,7 @@ def _add_repository_commands(commands) -> None:
             "values. Register itself has no --json option."
         ),
     )
-    register_parser.add_argument(
-        "repository",
-        type=Path,
-        nargs="?",
-        metavar="REPOSITORY",
-        help="Git repository; defaults to the current directory",
-    )
+    _add_repository_argument(register_parser, help_text='Git repository; defaults to the current directory')
 
     register_parser.add_argument(
         "--new-id",
@@ -209,15 +226,7 @@ def _add_repository_commands(commands) -> None:
             "not accepted by unregister; use the full UUID or repository path."
         ),
     )
-    registry_list_parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help=(
-            "write full repository UUIDs in the versioned machine-readable "
-            "result"
-        ),
-    )
+    _add_json_output(registry_list_parser, help_text='write full repository UUIDs in the versioned machine-readable result')
 
     unregister_parser = commands.add_parser(
         "unregister",
@@ -242,22 +251,8 @@ def _add_repository_commands(commands) -> None:
             "state fingerprint. The shortened display is not machine input."
         ),
     )
-    context_parser.add_argument(
-        "repository",
-        type=Path,
-        nargs="?",
-        metavar="REPOSITORY",
-        help="registered Git repository; defaults to the current directory",
-    )
-    context_parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help=(
-            "write complete identifiers in the versioned machine-readable "
-            "result"
-        ),
-    )
+    _add_repository_argument(context_parser, help_text='registered Git repository; defaults to the current directory')
+    _add_json_output(context_parser, help_text='write complete identifiers in the versioned machine-readable result')
 
 
 
@@ -273,8 +268,7 @@ def _add_package_commands(commands) -> None:
         )
         _add_bundle_force(package_parser)
         package_parser.add_argument("task_zip", type=_explicit_package_path, metavar="TASK_ZIP")
-        package_parser.add_argument("--json", action="store_true", dest="json_output",
-                                    help="write the version-4 machine-readable result")
+        _add_json_output(package_parser, help_text='write the version-4 machine-readable result')
         if name == "validate":
             binding = package_parser.add_mutually_exclusive_group()
             binding.add_argument("--repository", type=_explicit_package_path, metavar="REPOSITORY")
@@ -292,7 +286,7 @@ def _add_package_commands(commands) -> None:
     pack_target.add_argument('--output', type=_explicit_package_path, metavar='TASK_ZIP')
     pack_target.add_argument('--output-dir', type=_explicit_package_path, metavar='DIRECTORY')
     pack_parser.add_argument('--mode', action=_PackModeAction, dest='modes', metavar='PACKAGE_PATH=0644')
-    pack_parser.add_argument('--json', action='store_true', dest='json_output')
+    _add_json_output(pack_parser)
 
 
 
@@ -312,25 +306,9 @@ def _add_bundle_execute_commands(commands) -> None:
         ),
     )
     _add_bundle_force(bundle_parser)
-    bundle_parser.add_argument(
-        "repository",
-        type=Path,
-        nargs="?",
-        metavar="REPOSITORY",
-        help="registered Git repository; defaults to the current directory",
-    )
-    bundle_parser.add_argument(
-        "--output-dir",
-        type=Path,
-        metavar="DIRECTORY",
-        help="override the configured Exchange directory for this bundle",
-    )
-    bundle_parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="write the versioned machine-readable result",
-    )
+    _add_repository_argument(bundle_parser, help_text='registered Git repository; defaults to the current directory')
+    _add_output_directory(bundle_parser, help_text='override the configured Exchange directory for this bundle')
+    _add_json_output(bundle_parser, help_text='write the versioned machine-readable result')
 
     execute_parser = commands.add_parser(
         "execute", aliases=["apply"],
@@ -357,33 +335,11 @@ def _add_bundle_execute_commands(commands) -> None:
         action="store_true",
         help="validate the patch package without changing a repository",
     )
-    execute_parser.add_argument(
-        "--timeout",
-        type=_positive_seconds,
-        default=DEFAULT_TIMEOUT_SECONDS,
-        metavar="SECONDS",
-        help=(
-            "stop the entrypoint after this many seconds "
-            f"(default: {DEFAULT_TIMEOUT_SECONDS:g})"
-        ),
-    )
-    execute_parser.add_argument(
-        "--output-dir",
-        type=Path,
-        metavar="DIRECTORY",
-        help=(
-            "override the configured Exchange directory for an attempted "
-            "Result Bundle"
-        ),
-    )
+    _add_execution_timeout(execute_parser, help_text=f'stop the entrypoint after this many seconds (default: {DEFAULT_TIMEOUT_SECONDS:g})')
+    _add_output_directory(execute_parser, help_text='override the configured Exchange directory for an attempted Result Bundle')
 
 
-    execute_parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="write the versioned machine-readable result",
-    )
+    _add_json_output(execute_parser, help_text='write the versioned machine-readable result')
     execute_parser.add_argument(
         "--automatic",
         action="store_true",
@@ -445,16 +401,7 @@ def _add_fs_commands(commands) -> None:
             "before any script starts."
         ),
     )
-    run_parser.add_argument(
-        "--timeout",
-        type=_positive_seconds,
-        default=DEFAULT_TIMEOUT_SECONDS,
-        metavar="SECONDS",
-        help=(
-            "stop the script after this many seconds "
-            f"(default: {DEFAULT_TIMEOUT_SECONDS:g})"
-        ),
-    )
+    _add_execution_timeout(run_parser, help_text=f'stop the script after this many seconds (default: {DEFAULT_TIMEOUT_SECONDS:g})')
 
 
     run_parser.add_argument(
@@ -519,7 +466,7 @@ def _build_parser() -> argparse.ArgumentParser:
     runtime_commands = runtime.add_subparsers(dest='runtime_command', required=True)
     export = runtime_commands.add_parser('export', help='export own canonical PYZ without installing or downloading')
     export.add_argument('--output-dir', required=True, type=_explicit_package_path)
-    export.add_argument('--json', action='store_true', dest='json_output')
+    _add_json_output(export)
     monitor = commands.add_parser('monitor', help='observe repositories and exchanges without changing them')
     monitor.add_argument('--repo', help='full registered repository ID or path')
     monitor.add_argument('--exchange', help='filter by configured Exchange directory')
@@ -530,7 +477,7 @@ def _build_parser() -> argparse.ArgumentParser:
     monitor.add_argument('--interval', type=_monitor_interval, default=5.0)
     monitor.add_argument('--query-timeout', type=_monitor_timeout, default=10.0)
     monitor.add_argument('--once', action='store_true')
-    monitor.add_argument('--json', action='store_true', dest='json_output')
+    _add_json_output(monitor)
     _add_fs_commands(commands)
     from patchharbor.cli_help import TOPICS, complete_parser_help
     manual = commands.add_parser('help', help='read the installed operator manual',
