@@ -162,13 +162,14 @@ def _registry_file_kind(path: Path) -> PathKind:
 def _parse_registry(content: bytes) -> RegistrySnapshot:
     try:
         text = content.decode("utf-8", errors="strict")
-        document = parse_json_value(text, reject_non_finite=False)
-    except (UnicodeError, json.JSONDecodeError, DuplicateJsonKey) as exc:
+        document = parse_json_value(text)
+    except (UnicodeError, ValueError) as exc:
         raise _error(f"cannot read repository registry: {exc}") from exc
     if (
-        not isinstance(document, dict)
-        or document.get("format_version") != 1
-        or not isinstance(document.get("repositories"), dict)
+        type(document) is not dict
+        or type(document.get("format_version")) is not int
+        or document["format_version"] != 1
+        or type(document.get("repositories")) is not dict
         or set(document) != {"format_version", "repositories"}
     ):
         raise _error("repository registry has an invalid structure")

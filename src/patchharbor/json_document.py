@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import json
+import math
 
 
 class DuplicateJsonKey(ValueError):
@@ -23,16 +24,23 @@ def _invalid_constant(value: str) -> object:
     raise ValueError(f"non-finite JSON number: {value}")
 
 
-def parse_json_value(text: str, *, reject_non_finite: bool = True) -> object:
-    """Decode one JSON value with unique keys; callers validate its schema.
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite JSON number: {value}")
+    return number
 
-    The registry rejects non-finite values in its own schema validation so its
-    existing diagnostics remain specific to the invalid field or structure.
-    """
-    return json.loads(
-        text, object_pairs_hook=_unique_object,
-        parse_constant=_invalid_constant if reject_non_finite else None,
-    )
+
+def parse_json_value(text: str, *, reject_non_finite: bool = True) -> object:
+    """Decode unique JSON values; normalize input nesting failures for adapters."""
+    try:
+        return json.loads(
+            text, object_pairs_hook=_unique_object,
+            parse_constant=_invalid_constant if reject_non_finite else None,
+            parse_float=_finite_float if reject_non_finite else float,
+        )
+    except RecursionError as exc:
+        raise ValueError("JSON document nesting is too deep") from exc
 
 
 def parse_json_document(content: bytes) -> dict[str, object]:
