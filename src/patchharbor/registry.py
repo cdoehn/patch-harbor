@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from patchharbor.errors import PatchHarborError, registry_error
+from patchharbor.json_document import DuplicateJsonKey, parse_json_value
 from patchharbor.models import (
     RegistryMapping,
     RegistrySnapshot,
@@ -133,26 +134,11 @@ def _registry_file_kind(path: Path) -> PathKind:
     return kind
 
 
-class _DuplicateJsonKey(ValueError):
-    pass
-
-
-def _reject_duplicate_keys(
-    pairs: list[tuple[str, object]],
-) -> dict[str, object]:
-    document: dict[str, object] = {}
-    for key, value in pairs:
-        if key in document:
-            raise _DuplicateJsonKey(key)
-        document[key] = value
-    return document
-
-
 def _parse_registry(content: bytes) -> RegistrySnapshot:
     try:
         text = content.decode("utf-8", errors="strict")
-        document = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
-    except (UnicodeError, json.JSONDecodeError, _DuplicateJsonKey) as exc:
+        document = parse_json_value(text, reject_non_finite=False)
+    except (UnicodeError, json.JSONDecodeError, DuplicateJsonKey) as exc:
         raise _error(f"cannot read repository registry: {exc}") from exc
     if (
         not isinstance(document, dict)

@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 from pathlib import Path
 
 from patchharbor.archive_policy import DEFAULT_ARCHIVE_DIRECTORY, validate_archive_directory
 from patchharbor.bundle_names import validate_bundle_suffix
 from patchharbor.errors import PatchHarborError, configuration_error
-from patchharbor.json_document import serialize_json_document
+from patchharbor.json_document import parse_json_value, serialize_json_document
 from patchharbor.platform.errors import describe_os_error
 from patchharbor.platform.filesystem import (
     FileChangedDuringRead,
@@ -64,27 +63,8 @@ class RepositoryConfiguration:
         validate_archive_directory(self.archive_directory)
 
 
-class _DuplicateJsonKey(ValueError):
-    pass
-
-
 def _error(message: str) -> PatchHarborError:
     return configuration_error(message)
-
-
-def _reject_duplicate_keys(
-    pairs: list[tuple[str, object]],
-) -> dict[str, object]:
-    document: dict[str, object] = {}
-    for key, value in pairs:
-        if key in document:
-            raise _DuplicateJsonKey(key)
-        document[key] = value
-    return document
-
-
-def _reject_non_finite_number(value: str) -> object:
-    raise ValueError(f"non-finite JSON number: {value}")
 
 
 def _configuration_file_kind(path: Path) -> PathKind:
@@ -170,12 +150,8 @@ def _parse_configuration(
         raise _error("configuration is not valid UTF-8") from exc
 
     try:
-        document = json.loads(
-            text,
-            object_pairs_hook=_reject_duplicate_keys,
-            parse_constant=_reject_non_finite_number,
-        )
-    except (json.JSONDecodeError, _DuplicateJsonKey, ValueError) as exc:
+        document = parse_json_value(text)
+    except ValueError as exc:
         raise _error("configuration is not one valid JSON object") from exc
 
     if type(document) is not dict:

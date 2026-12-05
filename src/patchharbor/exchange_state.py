@@ -6,7 +6,6 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
-import json
 import os
 from pathlib import Path
 from typing import Protocol
@@ -14,7 +13,7 @@ from uuid import UUID
 
 from patchharbor.errors import LockBusyError, PatchHarborError, task_bundle_error
 from patchharbor.watch_contract import ExecuteLock, ExecuteLockKind
-from patchharbor.json_document import serialize_json_document
+from patchharbor.json_document import parse_json_value, serialize_json_document
 from patchharbor.models import (
     GitObjectFormat,
     GitObjectId,
@@ -213,10 +212,6 @@ class ExchangeStateSnapshot:
         )
 
 
-class _DuplicateJsonKey(ValueError):
-    pass
-
-
 def _error(message: str) -> PatchHarborError:
     return task_bundle_error(message)
 
@@ -236,21 +231,6 @@ def _is_run_id(value: str) -> bool:
         return parsed.version == 4 and str(parsed) == value
     except (ValueError, AttributeError):
         return False
-
-
-def _reject_duplicate_keys(
-    pairs: list[tuple[str, object]],
-) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise _DuplicateJsonKey(key)
-        result[key] = value
-    return result
-
-
-def _reject_non_finite_number(value: str) -> object:
-    raise ValueError(f"non-finite JSON number: {value}")
 
 
 def _require_string(document: dict[str, object], field: str) -> str:
@@ -331,12 +311,8 @@ def _parse_state(content: bytes) -> ExchangeStateSnapshot:
     except UnicodeDecodeError as exc:
         raise _error("exchange processing state is not valid UTF-8") from exc
     try:
-        document = json.loads(
-            text,
-            object_pairs_hook=_reject_duplicate_keys,
-            parse_constant=_reject_non_finite_number,
-        )
-    except (json.JSONDecodeError, _DuplicateJsonKey, ValueError) as exc:
+        document = parse_json_value(text)
+    except ValueError as exc:
         raise _error("exchange processing state is not one valid JSON object") from exc
     if type(document) is not dict or set(document) != _DOCUMENT_FIELDS:
         raise _error("exchange processing state has an invalid schema")

@@ -153,7 +153,8 @@ def test_json_backend_recursion_limit_is_a_manifest_error(tmp_path, monkeypatch)
     write_package(path)
     def recursion_limited(*args, **kwargs):
         raise RecursionError('decoder limit')
-    monkeypatch.setattr(manifests.json, 'loads', recursion_limited)
+    # Inject at the manifest decoder boundary without patching global json.loads.
+    monkeypatch.setattr(manifests, 'parse_json_value', recursion_limited)
     with pytest.raises(api.PatchHarborError) as caught:
         api.inspect_task(path)
     assert caught.value.reason is api.FailureReason.TASK_BUNDLE_ERROR

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 
 from patchharbor import __version__
 from patchharbor.bundle_version import require_bundle_version
 from patchharbor.errors import task_bundle_error
+from patchharbor.json_document import parse_json_value
 from patchharbor.models import GitObjectFormat, GitObjectId, RepositoryId
 from patchharbor.state_fingerprint import FINGERPRINT_ALGORITHM
 
@@ -43,21 +43,6 @@ class TaskManifest:
     patchharbor_version: str = __version__
 
 
-def _unique_json_object(
-    pairs: list[tuple[str, object]],
-) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_non_finite_number(value: str) -> object:
-    raise ValueError(f"non-finite JSON number: {value}")
-
-
 def _parse_json_object(payload: bytes) -> dict[str, object]:
     if payload.startswith(b"\xef\xbb\xbf"):
         raise task_bundle_error("task.json must be UTF-8 without a BOM")
@@ -67,12 +52,8 @@ def _parse_json_object(payload: bytes) -> dict[str, object]:
         raise task_bundle_error("task.json is not valid UTF-8") from exc
 
     try:
-        document = json.loads(
-            text,
-            object_pairs_hook=_unique_json_object,
-            parse_constant=_reject_non_finite_number,
-        )
-    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        document = parse_json_value(text)
+    except (ValueError, RecursionError) as exc:
         raise task_bundle_error(
             "task.json is not one valid JSON object"
         ) from exc

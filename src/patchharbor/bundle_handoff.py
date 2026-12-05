@@ -4,12 +4,11 @@ from __future__ import annotations
 
 
 from dataclasses import dataclass
-import json
 from hashlib import sha256
 
 from patchharbor.bundle_limits import exceeds_bundle_limit
 from patchharbor.errors import task_bundle_error
-from patchharbor.json_document import serialize_json_document
+from patchharbor.json_document import parse_json_document, serialize_json_document
 from patchharbor.models import BundlePayload
 from patchharbor.task_manifest import TaskManifest
 
@@ -73,19 +72,6 @@ def encode_environment(document: dict[str, object]) -> bytes:
     return serialize_json_document(document).encode("utf-8")
 
 
-def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate handoff JSON key")
-        result[key] = value
-    return result
-
-
-def _invalid_constant(_value: str) -> object:
-    raise ValueError("non-finite handoff JSON number")
-
-
 def split_task_handoff(
     payloads: tuple[BundlePayload, ...],
     manifest: TaskManifest,
@@ -106,14 +92,9 @@ def split_task_handoff(
             if not raw or exceeds_bundle_limit(len(raw), MAX_HANDOFF_ENTRY_BYTES) or raw.startswith(b"\xef\xbb\xbf"):
                 raise ValueError("invalid handoff size or encoding")
             raw.decode("utf-8")
-        environment = json.loads(
-            content[prefix + ENVIRONMENT_NAME],
-            object_pairs_hook=_unique_object,
-            parse_constant=_invalid_constant,
-        )
+        environment = parse_json_document(content[prefix + ENVIRONMENT_NAME])
         if (
-            type(environment) is not dict
-            or environment.get("marker") != ENVIRONMENT_MARKER
+            environment.get("marker") != ENVIRONMENT_MARKER
             or type(environment.get("format_version")) is not int
             or environment["format_version"] != ENVIRONMENT_FORMAT_VERSION
             or environment.get("bundle_type") != "Task"

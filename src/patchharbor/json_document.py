@@ -6,17 +6,33 @@ from collections.abc import Mapping
 import json
 
 
+class DuplicateJsonKey(ValueError):
+    """An object repeats a key, including inside nested JSON values."""
+
+
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError("duplicate bundle JSON key")
+            raise DuplicateJsonKey(key)
         result[key] = value
     return result
 
 
-def _invalid_constant(_value: str) -> object:
-    raise ValueError("non-finite bundle JSON value")
+def _invalid_constant(value: str) -> object:
+    raise ValueError(f"non-finite JSON number: {value}")
+
+
+def parse_json_value(text: str, *, reject_non_finite: bool = True) -> object:
+    """Decode one JSON value with unique keys; callers validate its schema.
+
+    The registry rejects non-finite values in its own schema validation so its
+    existing diagnostics remain specific to the invalid field or structure.
+    """
+    return json.loads(
+        text, object_pairs_hook=_unique_object,
+        parse_constant=_invalid_constant if reject_non_finite else None,
+    )
 
 
 def parse_json_document(content: bytes) -> dict[str, object]:
@@ -26,8 +42,7 @@ def parse_json_document(content: bytes) -> dict[str, object]:
     """
     if content.startswith(b"\xef\xbb\xbf"):
         raise ValueError("bundle JSON has a BOM")
-    result = json.loads(content.decode("utf-8"), object_pairs_hook=_unique_object,
-                        parse_constant=_invalid_constant)
+    result = parse_json_value(content.decode("utf-8"))
     if type(result) is not dict:
         raise ValueError("bundle JSON is not an object")
     return result
