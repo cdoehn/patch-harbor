@@ -137,31 +137,7 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _primary(document: object) -> PrimaryResult:
-    fields = {"kind", "success", "patchharbor_error_code", "entrypoint_started",
-              "entrypoint_exit_code", "timed_out", "interrupted"}
-    _require(type(document) is dict and set(document) == fields, "invalid primary result schema")
-    kind = PrimaryResultKind(document["kind"])
-    code = document["patchharbor_error_code"]
-    reason = None if code is None else reason_for_exit_code(code)
-    primary = PrimaryResult(kind, document["success"], reason,
-                            document["entrypoint_started"], document["entrypoint_exit_code"],
-                            document["timed_out"], document["interrupted"])
-    _require(primary.success == (kind in (PrimaryResultKind.SUCCESS, PrimaryResultKind.DRY_RUN_SUCCESS)),
-             "inconsistent primary success kind")
-    if reason is not None:
-        # Run documents retain the numeric reason and primary kind, not the
-        # original ErrorKind. Accept its categorized and legacy generic forms.
-        category = {
-            FailureReason.STATE_MISMATCH: ErrorKind.STATE_MISMATCH,
-            FailureReason.REPOSITORY_BUSY: ErrorKind.REPOSITORY_BUSY,
-            FailureReason.REPOSITORY_ERROR: ErrorKind.REPOSITORY_RESOLUTION_ERROR,
-            FailureReason.UNSUPPORTED_REPOSITORY_STATE: ErrorKind.UNSUPPORTED_REPOSITORY_STATE,
-        }.get(reason, ErrorKind.TOOL_ERROR)
-        possible = {PrimaryResultKind.for_tool_error(PatchHarborError("reference", reason, error_kind=c))
-                    for c in (ErrorKind.TOOL_ERROR, category)}
-        _require(kind in possible,
-                 "inconsistent primary error kind")
-    return primary
+    return PrimaryResult.from_document(document)
 
 
 def _hex_digest(value: object) -> bool:

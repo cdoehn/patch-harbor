@@ -422,7 +422,6 @@ def test_primary_result_rejects_conflated_process_codes() -> None:
     with pytest.raises(ValueError):
         PrimaryResult(
             kind=PrimaryResultKind.ENTRYPOINT_EXIT,
-            success=False,
             failure_reason=FailureReason.INTERPRETER_ERROR,
             entrypoint_started=True,
             entrypoint_exit_code=int(ExitCode.INTERPRETER_ERROR),
@@ -430,11 +429,46 @@ def test_primary_result_rejects_conflated_process_codes() -> None:
     with pytest.raises(ValueError):
         PrimaryResult(
             kind=PrimaryResultKind.TIMEOUT,
-            success=False,
             failure_reason=FailureReason.TIMEOUT,
             entrypoint_started=False,
-            timed_out=True,
         )
+
+
+@pytest.mark.parametrize("outcome", [
+    PrimaryResult.success_result(), PrimaryResult.dry_run_success_result(),
+    PrimaryResult.entrypoint_success_result(), PrimaryResult.entrypoint_exit_result(23),
+    PrimaryResult.entrypoint_exit_result(-9), PrimaryResult.timeout_result(),
+    PrimaryResult.interrupted_result(),
+    PrimaryResult.from_tool_error(PatchHarborError("bad input", FailureReason.SOURCE_ERROR)),
+])
+def test_primary_documents_preserve_only_consistent_derived_outcomes(outcome):
+    assert PrimaryResult.from_document(outcome.as_document()) == outcome
+    assert PrimaryResult.from_execute_document(outcome.as_execute_document()) == outcome
+    for field in ("success", "timed_out", "interrupted"):
+        altered = outcome.as_document()
+        altered[field] = not altered[field]
+        with pytest.raises(ValueError):
+            PrimaryResult.from_document(altered)
+    for field in ("success", "timed_out", "interrupted", "entrypoint_started"):
+        altered = outcome.as_document()
+        altered[field] = int(altered[field])
+        with pytest.raises(ValueError):
+            PrimaryResult.from_document(altered)
+
+
+@pytest.mark.parametrize("fields", [
+    {"kind": "success"},
+    {"kind": PrimaryResultKind.SUCCESS, "failure_reason": FailureReason.TIMEOUT},
+    {"kind": PrimaryResultKind.SUCCESS, "entrypoint_started": True},
+    {"kind": PrimaryResultKind.DRY_RUN_SUCCESS, "entrypoint_started": True, "entrypoint_exit_code": 0},
+    {"kind": PrimaryResultKind.ENTRYPOINT_EXIT, "entrypoint_started": True, "entrypoint_exit_code": 0},
+    {"kind": PrimaryResultKind.ENTRYPOINT_EXIT, "entrypoint_started": True, "entrypoint_exit_code": True},
+    {"kind": PrimaryResultKind.TIMEOUT, "entrypoint_started": True, "failure_reason": FailureReason.INTERRUPTED},
+    {"kind": PrimaryResultKind.VALIDATION_ERROR, "failure_reason": FailureReason.TIMEOUT},
+])
+def test_primary_kind_rejects_conflicting_constructor_facts(fields):
+    with pytest.raises(ValueError):
+        PrimaryResult(**fields)
 
 
 def test_result_bundle_outcome_rejects_inconsistent_state(tmp_path: Path) -> None:
@@ -469,7 +503,6 @@ def test_manual_bundle_report_rejects_execution_or_created_failure(
             warnings=(),
             primary_result=PrimaryResult(
                 kind=PrimaryResultKind.SUCCESS,
-                success=True,
                 failure_reason=None,
                 entrypoint_started=True,
                 entrypoint_exit_code=0,

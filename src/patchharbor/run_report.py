@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 from patchharbor.errors import ErrorKind, FailureReason, PatchHarborError
 from patchharbor.exit_status import (
     completed_process_exit_code, exit_code_for_reason, primary_process_exit_code,
+    reason_for_exit_code,
 )
 from patchharbor.models import RepositoryContext, RepositoryId, RepositoryPath
 from patchharbor.watch_contract import AutomaticExecuteResult
@@ -295,80 +296,95 @@ class PrimaryResult:
     """The primary side of one run, independent from bundle publication."""
 
     kind: PrimaryResultKind
-    success: bool
-    failure_reason: FailureReason | None
+    failure_reason: FailureReason | None = None
     entrypoint_started: bool = False
     entrypoint_exit_code: int | None = None
-    timed_out: bool = False
-    interrupted: bool = False
 
     def __post_init__(self) -> None:
-        if not isinstance(self.success, bool):
-            raise ValueError("primary success flag must be boolean")
-        if not isinstance(self.entrypoint_started, bool):
+        if not isinstance(self.kind, PrimaryResultKind):
+            raise ValueError("primary result requires a PrimaryResultKind")
+        if type(self.entrypoint_started) is not bool:
             raise ValueError("entrypoint-started flag must be boolean")
-        if not isinstance(self.timed_out, bool) or not isinstance(
-            self.interrupted, bool
-        ):
-            raise ValueError("process terminal flags must be boolean")
         if self.failure_reason is not None and not isinstance(self.failure_reason, FailureReason):
             raise ValueError("primary tool failure requires a FailureReason")
-        value = self.entrypoint_exit_code
-        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+        code = self.entrypoint_exit_code
+        if code is not None and type(code) is not int:
             raise ValueError("entrypoint exit code must be an integer")
+        if self.kind is PrimaryResultKind.SUCCESS:
+            valid = self.failure_reason is None and (
+                self.entrypoint_started and code == 0
+                or not self.entrypoint_started and code is None
+            )
+        elif self.kind is PrimaryResultKind.DRY_RUN_SUCCESS:
+            valid = self.failure_reason is None and not self.entrypoint_started and code is None
+        elif self.kind is PrimaryResultKind.ENTRYPOINT_EXIT:
+            valid = self.failure_reason is None and self.entrypoint_started and code not in (None, 0)
+        elif self.kind in (PrimaryResultKind.TIMEOUT, PrimaryResultKind.INTERRUPTED):
+            reason = (FailureReason.TIMEOUT if self.kind is PrimaryResultKind.TIMEOUT
+                      else FailureReason.INTERRUPTED)
+            valid = self.entrypoint_started and code is None and self.failure_reason is reason
+        else:
+            valid = code is None and self.failure_reason is not None and self.kind in self._tool_kinds(self.failure_reason)
+        if not valid:
+            raise ValueError("primary result fields contradict its outcome kind")
 
-        if self.success:
-            if self.failure_reason is not None:
-                raise ValueError("successful primary result cannot have a tool error")
-            if self.timed_out or self.interrupted:
-                raise ValueError("successful primary result cannot be terminated")
-            if self.entrypoint_started:
-                if self.entrypoint_exit_code != 0:
-                    raise ValueError("successful entrypoint requires exit code zero")
-            elif self.entrypoint_exit_code is not None:
-                raise ValueError("unstarted entrypoint cannot have an exit code")
-            return
+    @staticmethod
+    def _tool_kinds(reason: FailureReason) -> set[PrimaryResultKind]:
+        category = {
+            FailureReason.STATE_MISMATCH: ErrorKind.STATE_MISMATCH,
+            FailureReason.REPOSITORY_BUSY: ErrorKind.REPOSITORY_BUSY,
+            FailureReason.REPOSITORY_ERROR: ErrorKind.REPOSITORY_RESOLUTION_ERROR,
+            FailureReason.UNSUPPORTED_REPOSITORY_STATE: ErrorKind.UNSUPPORTED_REPOSITORY_STATE,
+        }.get(reason, ErrorKind.TOOL_ERROR)
+        return {PrimaryResultKind.for_tool_error(PatchHarborError("primary result", reason, error_kind=kind))
+                for kind in (ErrorKind.TOOL_ERROR, category)}
 
-        if self.kind is PrimaryResultKind.ENTRYPOINT_EXIT:
-            if (
-                not self.entrypoint_started
-                or self.entrypoint_exit_code in (None, 0)
-                or self.failure_reason is not None
-                or self.timed_out
-                or self.interrupted
-            ):
-                raise ValueError("entrypoint exit result is inconsistent")
-            return
+    @property
+    def success(self) -> bool:
+        return self.kind in (PrimaryResultKind.SUCCESS, PrimaryResultKind.DRY_RUN_SUCCESS)
 
-        if self.kind is PrimaryResultKind.TIMEOUT:
-            if (
-                not self.entrypoint_started
-                or self.entrypoint_exit_code is not None
-                or self.failure_reason != FailureReason.TIMEOUT
-                or not self.timed_out
-                or self.interrupted
-            ):
-                raise ValueError("timeout result is inconsistent")
-            return
+    @property
+    def timed_out(self) -> bool:
+        return self.kind is PrimaryResultKind.TIMEOUT
 
-        if self.kind is PrimaryResultKind.INTERRUPTED:
-            if (
-                not self.entrypoint_started
-                or self.entrypoint_exit_code is not None
-                or self.failure_reason != FailureReason.INTERRUPTED
-                or self.timed_out
-                or not self.interrupted
-            ):
-                raise ValueError("interrupted result is inconsistent")
-            return
+    @property
+    def interrupted(self) -> bool:
+        return self.kind is PrimaryResultKind.INTERRUPTED
 
-        if (
-            self.entrypoint_exit_code is not None
-            or self.failure_reason is None
-            or self.timed_out
-            or self.interrupted
-        ):
-            raise ValueError("PatchHarbor tool failure result is inconsistent")
+    @classmethod
+    def from_document(cls, document: object) -> PrimaryResult:
+        """Validate the complete persisted primary result against its derived facts."""
+        return cls._from_document(document, include_success=True)
+
+    @classmethod
+    def from_execute_document(cls, document: object) -> PrimaryResult:
+        """Validate the closed primary-result object in Execute completion JSON."""
+        return cls._from_document(document, include_success=False)
+
+    @classmethod
+    def _from_document(cls, document: object, *, include_success: bool) -> PrimaryResult:
+        fields = {"kind", "patchharbor_error_code", "entrypoint_started",
+                  "entrypoint_exit_code", "timed_out", "interrupted"}
+        if include_success:
+            fields.add("success")
+        if type(document) is not dict or set(document) != fields:
+            raise ValueError("invalid primary result schema")
+        booleans = {"entrypoint_started", "timed_out", "interrupted"}
+        if include_success:
+            booleans.add("success")
+        if any(type(document[name]) is not bool for name in booleans) or type(document["kind"]) is not str:
+            raise ValueError("invalid primary result field type")
+        code = document["patchharbor_error_code"]
+        result = cls(
+            kind=PrimaryResultKind(document["kind"]),
+            failure_reason=None if code is None else reason_for_exit_code(code),
+            entrypoint_started=document["entrypoint_started"],
+            entrypoint_exit_code=document["entrypoint_exit_code"],
+        )
+        expected = result.as_document() if include_success else result.as_execute_document()
+        if document != expected:
+            raise ValueError("primary result document contradicts its outcome kind")
+        return result
 
     @property
     def kind_text(self) -> str:
@@ -389,7 +405,6 @@ class PrimaryResult:
     def success_result(cls) -> PrimaryResult:
         return cls(
             kind=PrimaryResultKind.SUCCESS,
-            success=True,
             failure_reason=None,
         )
 
@@ -397,7 +412,6 @@ class PrimaryResult:
     def dry_run_success_result(cls) -> PrimaryResult:
         return cls(
             kind=PrimaryResultKind.DRY_RUN_SUCCESS,
-            success=True,
             failure_reason=None,
         )
 
@@ -405,7 +419,6 @@ class PrimaryResult:
     def entrypoint_success_result(cls) -> PrimaryResult:
         return cls(
             kind=PrimaryResultKind.SUCCESS,
-            success=True,
             failure_reason=None,
             entrypoint_started=True,
             entrypoint_exit_code=0,
@@ -419,7 +432,6 @@ class PrimaryResult:
             raise ValueError("entrypoint failure requires a nonzero exit code")
         return cls(
             kind=PrimaryResultKind.ENTRYPOINT_EXIT,
-            success=False,
             failure_reason=None,
             entrypoint_started=True,
             entrypoint_exit_code=exit_code,
@@ -429,20 +441,16 @@ class PrimaryResult:
     def timeout_result(cls) -> PrimaryResult:
         return cls(
             kind=PrimaryResultKind.TIMEOUT,
-            success=False,
             failure_reason=FailureReason.TIMEOUT,
             entrypoint_started=True,
-            timed_out=True,
         )
 
     @classmethod
     def interrupted_result(cls) -> PrimaryResult:
         return cls(
             kind=PrimaryResultKind.INTERRUPTED,
-            success=False,
             failure_reason=FailureReason.INTERRUPTED,
             entrypoint_started=True,
-            interrupted=True,
         )
 
     @classmethod
@@ -454,7 +462,6 @@ class PrimaryResult:
     ) -> PrimaryResult:
         return cls(
             kind=kind,
-            success=False,
             failure_reason=failure_reason,
         )
 
@@ -606,7 +613,6 @@ class ExecutePrimaryOutcome:
             return cls(
                 result=PrimaryResult(
                     kind=PrimaryResultKind.for_tool_error(patchharbor_error),
-                    success=False,
                     failure_reason=patchharbor_error.reason,
                     entrypoint_started=entrypoint_started,
                 ),
