@@ -500,6 +500,18 @@ def merge_exchange_classifications(
         return next_snapshot
 
 
+def _require_selected_task_record(
+    snapshot: ExchangeStateSnapshot,
+    identity: ExchangeFileIdentity,
+    selection: ExchangeTaskSelection,
+) -> ExchangeStateRecord:
+    """Find the selected task in the caller's freshly loaded, locked snapshot."""
+    record = snapshot.record_for(identity)
+    if record is None or record.kind != "task_bundle" or record.manifest != selection:
+        raise _error("selected exchange patch has no matching processing state")
+    return record
+
+
 def mark_exchange_execute_started(
     paths: RegistrationUserPaths,
     identity: ExchangeFileIdentity,
@@ -514,15 +526,7 @@ def mark_exchange_execute_started(
     with _state_lock(paths):
         verify_identity()
         current = _load_unlocked(paths)
-        record = current.record_for(identity)
-        if (
-            record is None
-            or record.kind != "task_bundle"
-            or record.manifest != selection
-        ):
-            raise _error(
-                "selected exchange patch has no matching processing state"
-            )
+        record = _require_selected_task_record(current, identity, selection)
         retrying_failed = (
             retry_failed
             and record.execute_status is ExchangeExecuteStatus.FAILED
@@ -556,15 +560,7 @@ def mark_exchange_execute_finished(
         raise ValueError("finished exchange execute requires a terminal status")
     with _state_lock(paths):
         current = _load_unlocked(paths)
-        record = current.record_for(identity)
-        if (
-            record is None
-            or record.kind != "task_bundle"
-            or record.manifest != selection
-        ):
-            raise _error(
-                "selected exchange patch has no matching processing state"
-            )
+        record = _require_selected_task_record(current, identity, selection)
         if record.execute_status is not ExchangeExecuteStatus.ATTEMPTED or record.attempt_run_id != run_id:
             raise _error("selected exchange patch has no active attempt")
         next_records = tuple(
