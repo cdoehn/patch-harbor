@@ -37,14 +37,21 @@ def validate_published_release_checkout(version, commit):
     require(observed['sha']==commit,'release commit is not on GitHub')
 
 
-def require_accepted_run(commit, run_id):
+def _read_successful_workflow_run(commit, run_id, *, error_message):
+    """Verify dispatch identity and completion before reading that attempt's jobs."""
     workflow=github('actions/workflows/'+ci.WORKFLOW)
     observed=github(f'actions/runs/{run_id}')
     require(observed['head_sha']==commit and observed['head_branch']==ci.BRANCH
             and observed['event']=='workflow_dispatch' and observed['workflow_id']==workflow['id']
             and observed['status']=='completed' and observed['conclusion']=='success',
-            'required exact-commit acceptance is not green')
+            error_message)
     jobs=ci.pages(f'actions/runs/{run_id}/attempts/{observed["run_attempt"]}/jobs','jobs')
+    return observed,jobs
+
+
+def require_accepted_run(commit, run_id):
+    observed,jobs=_read_successful_workflow_run(
+        commit,run_id,error_message='required exact-commit acceptance is not green')
     ci.validate_jobs(jobs,commit)
     return observed
 
@@ -163,13 +170,8 @@ def save_publication(workspace,release,manifest,observed):
 
 def verify_preparation(commit, run_id):
     require(os.environ.get('DISPATCH_COMMIT',commit)==commit,'release dispatch commit mismatch')
-    workflow=github('actions/workflows/'+ci.WORKFLOW)
-    observed=github(f'actions/runs/{run_id}')
-    require(observed['head_sha']==commit and observed['head_branch']==ci.BRANCH
-            and observed['event']=='workflow_dispatch' and observed['workflow_id']==workflow['id']
-            and observed['status']=='completed' and observed['conclusion']=='success',
-            'preparation run does not match the approved commit')
-    jobs=ci.pages(f'actions/runs/{run_id}/attempts/{observed["run_attempt"]}/jobs','jobs')
+    _,jobs=_read_successful_workflow_run(
+        commit,run_id,error_message='preparation run does not match the approved commit')
     prepared=[j for j in jobs if j['name']=='Prepare verified runtime release']
     require(len(prepared)==1 and prepared[0]['conclusion']=='success' and prepared[0]['head_sha']==commit,
             'preparation job is not successful')

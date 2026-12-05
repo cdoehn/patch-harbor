@@ -98,6 +98,74 @@ def test_exact_commit_ci_and_every_lane_required(monkeypatch):
     with pytest.raises(ValueError):release.require_accepted_run(COMMIT,123)
 
 
+@pytest.mark.parametrize('fault', [
+    None, 'dispatch', 'commit', 'branch', 'event', 'workflow', 'pending', 'failed',
+    'job-missing', 'job-duplicate', 'job-failed', 'job-commit',
+    'asset-missing', 'asset-duplicate', 'asset-expired',
+])
+def test_preparation_requires_approved_dispatch_attempt_job_and_artifact(monkeypatch, fault):
+    run = {'head_sha': COMMIT, 'head_branch': release.ci.BRANCH, 'workflow_id': 9,
+           'event': 'workflow_dispatch', 'status': 'completed', 'conclusion': 'success',
+           'run_attempt': 7}
+    jobs = [{'name': 'Prepare verified runtime release', 'conclusion': 'success',
+             'head_sha': COMMIT}]
+    artifacts = [{'name': 'patchharbor-prepared-release', 'expired': False}]
+    run_faults = {
+        'commit': ('head_sha', 'b' * 40), 'branch': ('head_branch', 'other'),
+        'event': ('event', 'push'), 'workflow': ('workflow_id', 10),
+        'pending': ('status', 'in_progress'), 'failed': ('conclusion', 'failure'),
+    }
+    if fault in run_faults:
+        key, value = run_faults[fault]
+        run[key] = value
+    elif fault == 'job-missing':
+        jobs.clear()
+    elif fault == 'job-duplicate':
+        jobs.append(deepcopy(jobs[0]))
+    elif fault == 'job-failed':
+        jobs[0]['conclusion'] = 'failure'
+    elif fault == 'job-commit':
+        jobs[0]['head_sha'] = 'b' * 40
+    elif fault == 'asset-missing':
+        artifacts.clear()
+    elif fault == 'asset-duplicate':
+        artifacts.append(deepcopy(artifacts[0]))
+    elif fault == 'asset-expired':
+        artifacts[0]['expired'] = True
+    monkeypatch.setenv('DISPATCH_COMMIT', 'b' * 40 if fault == 'dispatch' else COMMIT)
+    calls = []
+
+    def github(route):
+        calls.append(route)
+        if route == 'actions/workflows/' + release.ci.WORKFLOW:
+            return {'id': 9}
+        assert route == 'actions/runs/321'
+        return deepcopy(run)
+
+    def pages(route, key):
+        calls.append(route)
+        if key == 'jobs':
+            assert route == 'actions/runs/321/attempts/7/jobs'
+            return deepcopy(jobs)
+        assert key == 'artifacts' and route == 'actions/runs/321/artifacts'
+        return deepcopy(artifacts)
+
+    monkeypatch.setattr(release, 'github', github)
+    monkeypatch.setattr(release.ci, 'pages', pages)
+    if fault is None:
+        release.verify_preparation(COMMIT, 321)
+        assert calls[-1] == 'actions/runs/321/artifacts'
+    else:
+        with pytest.raises(ValueError):
+            release.verify_preparation(COMMIT, 321)
+        if fault == 'dispatch':
+            assert not calls
+        elif fault in run_faults:
+            assert all('/jobs' not in route and '/artifacts' not in route for route in calls)
+        elif fault.startswith('job-'):
+            assert all('/artifacts' not in route for route in calls)
+
+
 @pytest.mark.parametrize('existing',[None,COMMIT,'b'*40])
 def test_tag_check_is_readonly_and_never_overwrites_conflicting_ref(monkeypatch,existing):
     calls=[]
