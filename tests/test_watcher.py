@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from patchharbor_watcher.execute_boundary import ExecuteCompletion
+from tests.watcher_support import completion_document
 from patchharbor_watcher.loop import (
     SharedWatcherEventState,
     WatcherPollOutcome,
@@ -38,25 +39,8 @@ def _automatic_execute_envelope(
     error_message: str | None = None,
     run_id: str = "run-id",
 ) -> dict[str, object]:
-    return {
-        "watcher_progress": {"version": 1, "status": "no_candidate" if run_id.startswith("idle-") else "attempted" if success else "error", "blocked_on": None},
-        "output_version": 2,
-        "command": "execute",
-        "success": success,
-        "result": {
-            "run_id": run_id,
-            "repository_resolved": success,
-        },
-        "error": (
-            None
-            if error_kind is None
-            else {
-                "kind": error_kind,
-                "message": error_message,
-            }
-        ),
-        "process_exit_code": process_exit_code,
-    }
+    status = "no_candidate" if run_id.startswith("idle-") else "attempted" if success else "error"
+    return completion_document(status, code=process_exit_code, error_kind=error_kind, error_message=error_message)
 
 
 def test_shared_poll_delegates_to_core_and_deduplicates_idle_records(

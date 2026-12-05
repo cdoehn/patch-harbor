@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 import json
 import subprocess
 import sys
 from typing import NoReturn
+
+import patchharbor.api as api
 
 from patchharbor_watcher.protocol import Progress, encode_scope, read_progress
 
@@ -16,21 +18,38 @@ DEFAULT_EXECUTE_COMMAND = (sys.executable, "-m", "patchharbor_watcher.worker")
 
 @dataclass(frozen=True, slots=True)
 class ExecuteCompletion:
-    """Opaque completion returned by the public Core execute boundary."""
+    """Worker transport plus fully validated Core completion facts."""
 
     process_exit_code: int
     execute_result: dict[str, object] | None
     invalid_response_text: str | None
     stderr_text: str
+    validated: api.ExecuteCompletionData | None = field(init=False, default=None)
+    _progress: Progress = field(init=False, default_factory=lambda: Progress('error'))
+
+    def __post_init__(self) -> None:
+        if self.execute_result is None:
+            return
+        try:
+            document = self.execute_result
+            if type(document) is not dict or 'watcher_progress' not in document:
+                raise ValueError('worker response requires progress')
+            facts = api.ExecuteCompletionData.from_document({
+                key: value for key, value in document.items() if key != 'watcher_progress'
+            })
+            if type(self.process_exit_code) is not int or self.process_exit_code != facts.process_exit_code:
+                raise ValueError('worker process status contradicts its completion')
+            progress = read_progress(document['watcher_progress'])
+        except (ValueError, RecursionError):
+            object.__setattr__(self, 'invalid_response_text', self.invalid_response_text or repr(self.execute_result))
+            object.__setattr__(self, 'execute_result', None)
+            return
+        object.__setattr__(self, 'validated', facts)
+        object.__setattr__(self, '_progress', progress)
 
     @property
     def progress(self) -> Progress:
-        try:
-            if self.execute_result is None:
-                raise ValueError('worker returned no document')
-            return read_progress(self.execute_result.get('watcher_progress'))
-        except (ValueError, TypeError, AttributeError):
-            return Progress('error')
+        return self._progress
 
 
 def _reject_nonfinite_json(value: str) -> NoReturn:
@@ -75,9 +94,12 @@ def delegate_to_automatic_execute(
         env=environment,
     )
     execute_result, invalid_response_text = _parse_execute_response(completed.stdout)
-    return ExecuteCompletion(
+    completion = ExecuteCompletion(
         process_exit_code=completed.returncode,
         execute_result=execute_result,
         invalid_response_text=invalid_response_text,
         stderr_text=completed.stderr.decode("utf-8", errors="replace"),
     )
+    if completion.validated is None:
+        return replace(completion, invalid_response_text=completed.stdout.decode('utf-8', errors='replace'))
+    return completion

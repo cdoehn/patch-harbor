@@ -337,7 +337,12 @@ def test_watcher_uses_public_api_with_an_isolated_worker_boundary() -> None:
             display_only = {'patchharbor.cli_help'} if module == 'patchharbor_watcher.cli' else set()
             assert core <= allowed | display_only, module
             if module == "patchharbor_watcher.execute_boundary":
-                assert not core
+                # Transport decodes public immutable facts; it cannot invoke Core work.
+                assert core == {"patchharbor.api"}
+                tree = ast.parse(_runtime_modules()[module].read_text(encoding="utf-8"))
+                calls = {ast.unparse(node.func) for node in ast.walk(tree)
+                         if isinstance(node, ast.Call) and ast.unparse(node.func).startswith("api.")}
+                assert calls == {"api.ExecuteCompletionData.from_document"}
             else:
                 assert "subprocess" not in _import_roots(_runtime_modules()[module]), module
     assert "patchharbor.api" in graph["patchharbor_watcher.worker"]

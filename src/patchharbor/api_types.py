@@ -20,6 +20,7 @@ from patchharbor.task_inspection import (
     TaskEntry, TaskEntryRole, TaskInspection, TaskManifest, TaskMessage,
     TaskValidationResult, TaskValidationScope,
 )
+from patchharbor.execute_completion import ExecuteCompletionData
 from patchharbor.execute_admission import AdmissionCallback, TaskAdmission
 from patchharbor.safe_export_types import SafeExportPlan, SafeExportError, SafeExportErrorCode
 from patchharbor.reference_reader import ReferenceContext

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -41,10 +42,9 @@ raise SystemExit(9)
     )
 
     assert completion.process_exit_code == 9
-    assert completion.execute_result == {
-        "argv": []
-    }
-    assert completion.invalid_response_text is None
+    assert completion.execute_result is None
+    assert json.loads(completion.invalid_response_text) == {"argv": []}
+    assert completion.validated is None
 
 
 def test_public_execute_boundary_preserves_non_object_response_as_invalid(

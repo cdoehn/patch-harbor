@@ -28,6 +28,7 @@ pytestmark = pytest.mark.packaging
 MAX_WHEEL_BYTES = 512 * 1024  # Standalone helper packaging measured 475382 B in Execute 113.
 RELEASE_VERSION = "2.0.1"
 EXPECTED_RUNTIME_FILES = {
+    "patchharbor/execute_completion.py",
     'patchharbor/scan_cache.py',
     'patchharbor/cli_style.py',
     'patchharbor/cli_guidance.py',
