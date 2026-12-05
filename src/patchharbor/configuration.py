@@ -151,7 +151,7 @@ def _parse_configuration(
 
     try:
         document = parse_json_value(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise _error("configuration is not one valid JSON object") from exc
 
     if type(document) is not dict:

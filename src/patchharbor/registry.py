@@ -163,7 +163,7 @@ def _parse_registry(content: bytes) -> RegistrySnapshot:
     try:
         text = content.decode("utf-8", errors="strict")
         document = parse_json_value(text)
-    except (UnicodeError, ValueError) as exc:
+    except (UnicodeError, ValueError, RecursionError) as exc:
         raise _error(f"cannot read repository registry: {exc}") from exc
     if (
         type(document) is not dict

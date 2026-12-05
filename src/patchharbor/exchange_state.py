@@ -312,7 +312,7 @@ def _parse_state(content: bytes) -> ExchangeStateSnapshot:
         raise _error("exchange processing state is not valid UTF-8") from exc
     try:
         document = parse_json_value(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise _error("exchange processing state is not one valid JSON object") from exc
     if type(document) is not dict or set(document) != _DOCUMENT_FIELDS:
         raise _error("exchange processing state has an invalid schema")
