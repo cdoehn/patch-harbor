@@ -101,30 +101,14 @@ def _create_private_run_directory(run_id: UUID) -> Path:
     return create_private_request_directory(name=f"patchharbor-{run_id}")
 
 
-def _write_run_document(
+def _write_private_run_bytes(
     run_directory: Path,
-    report: RunReport,
+    filename: str,
+    content: bytes,
 ) -> None:
-    """Atomically store one structured run report in the private run directory."""
-    payload = serialize_json_document(report.as_run_document()).encode("utf-8")
-    destination = run_directory / "run.json"
-    temporary = run_directory / ".run.json.tmp"
-    try:
-        with temporary.open("xb") as stream:
-            stream.write(payload)
-            stream.flush()
-        os.replace(temporary, destination)
-    finally:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
-
-
-def _write_execution_log(run_directory: Path, content: bytes) -> None:
-    """Atomically store the byte-exact merged entrypoint output."""
-    destination = run_directory / "execution.log"
-    temporary = run_directory / ".execution.log.tmp"
+    """Atomically replace one fixed diagnostics filename in the private directory."""
+    destination = run_directory / filename
+    temporary = run_directory / f".{filename}.tmp"
     try:
         with temporary.open("xb") as stream:
             stream.write(content)
@@ -135,6 +119,20 @@ def _write_execution_log(run_directory: Path, content: bytes) -> None:
             temporary.unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def _write_run_document(
+    run_directory: Path,
+    report: RunReport,
+) -> None:
+    """Atomically store one structured run report in the private run directory."""
+    payload = serialize_json_document(report.as_run_document()).encode("utf-8")
+    _write_private_run_bytes(run_directory, "run.json", payload)
+
+
+def _write_execution_log(run_directory: Path, content: bytes) -> None:
+    """Atomically store the byte-exact merged entrypoint output."""
+    _write_private_run_bytes(run_directory, "execution.log", content)
 
 
 def _remove_private_run_directory(run_directory: Path) -> None:
