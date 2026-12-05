@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-import json
+import os
 import subprocess
 import sys
-from typing import NoReturn
 
 import patchharbor.api as api
 
-from patchharbor_watcher.protocol import Progress, encode_scope, read_progress
+from patchharbor_watcher.protocol import Progress, decode_document, encode_scope, read_progress
 
 DEFAULT_EXECUTE_COMMAND = (sys.executable, "-m", "patchharbor_watcher.worker")
 
@@ -32,14 +31,19 @@ class ExecuteCompletion:
             return
         try:
             document = self.execute_result
+            if self.invalid_response_text is not None:
+                raise ValueError('worker response was already rejected')
             if type(document) is not dict or 'watcher_progress' not in document:
                 raise ValueError('worker response requires progress')
             facts = api.ExecuteCompletionData.from_document({
                 key: value for key, value in document.items() if key != 'watcher_progress'
             })
-            if type(self.process_exit_code) is not int or self.process_exit_code != facts.process_exit_code:
+            # POSIX SystemExit is narrowed to the native unsigned 8-bit status.
+            native_code = facts.process_exit_code & 255 if os.name == 'posix' else facts.process_exit_code
+            if type(self.process_exit_code) is not int or self.process_exit_code != native_code:
                 raise ValueError('worker process status contradicts its completion')
             progress = read_progress(document['watcher_progress'])
+            _validate_progress(facts, progress)
         except (ValueError, RecursionError):
             object.__setattr__(self, 'invalid_response_text', self.invalid_response_text or repr(self.execute_result))
             object.__setattr__(self, 'execute_result', None)
@@ -52,23 +56,43 @@ class ExecuteCompletion:
         return self._progress
 
 
-def _reject_nonfinite_json(value: str) -> NoReturn:
-    raise ValueError(f"non-finite JSON value: {value}")
+def _validate_progress(facts: api.ExecuteCompletionData, progress: Progress) -> None:
+    """Scheduling metadata must agree with the completed Core facts."""
+    primary = facts.primary_result
+    persistence = facts.attempt_persistence.status
+    if progress.status == 'no_candidate':
+        valid = (facts.repo_id is None and not primary.entrypoint_started
+                 and primary.kind is api.PrimaryResultKind.VALIDATION_ERROR
+                 and primary.failure_reason is api.FailureReason.TASK_BUNDLE_ERROR
+                 and facts.error is not None and facts.error.kind is api.ErrorKind.TASK_BUNDLE_ERROR
+                 and facts.bundle_status is api.BundlePublicationStatus.NOT_ATTEMPTED
+                 and persistence is api.AttemptPersistenceStatus.NOT_ATTEMPTED)
+    elif progress.status == 'attempted':
+        valid = facts.repo_id is not None and primary.kind is not api.PrimaryResultKind.DRY_RUN_SUCCESS
+    elif progress.status == 'dry_run':
+        valid = facts.success and primary.kind is api.PrimaryResultKind.DRY_RUN_SUCCESS
+    else:
+        valid = (not facts.success and not primary.entrypoint_started
+                 and persistence is api.AttemptPersistenceStatus.NOT_ATTEMPTED)
+        if progress.status == 'locked':
+            valid = valid and facts.error is not None and primary.failure_reason in {
+                api.FailureReason.REPOSITORY_ERROR, api.FailureReason.TASK_BUNDLE_ERROR,
+                api.FailureReason.REPOSITORY_BUSY, api.FailureReason.RESULT_BUNDLE_ERROR,
+            }
+            lock = progress.blocked_on
+            if lock.kind == 'repository' and facts.repo_id is not None:
+                valid = valid and lock.repo_id == facts.repo_id
+    if not valid:
+        raise ValueError('worker progress contradicts Execute completion')
 
 
-def _parse_execute_response(
-    stdout: bytes,
-) -> tuple[dict[str, object] | None, str | None]:
+def _parse_execute_response(stdout: bytes) -> tuple[dict[str, object] | None, str | None]:
     try:
-        response_text = stdout.decode("utf-8")
-        candidate = json.loads(
-            response_text,
-            parse_constant=_reject_nonfinite_json,
-        )
+        candidate = decode_document(stdout)
     except (UnicodeDecodeError, ValueError):
-        return None, stdout.decode("utf-8", errors="replace")
-    if not isinstance(candidate, dict):
-        return None, response_text
+        return None, stdout.decode('utf-8', errors='replace')
+    if type(candidate) is not dict:
+        return None, stdout.decode('utf-8', errors='replace')
     return candidate, None
 
 

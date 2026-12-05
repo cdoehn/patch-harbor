@@ -16,10 +16,10 @@ class LockReference:
     repo_id: str | None = None
 
     def __post_init__(self):
-        if self.kind not in ('registry', 'repository', 'exchange_state'):
+        if type(self.kind) is not str or self.kind not in ('registry', 'repository', 'exchange_state'):
             raise ValueError('invalid worker lock kind')
         if self.kind == 'repository':
-            if not isinstance(self.repo_id, str) or str(UUID(self.repo_id)) != self.repo_id:
+            if type(self.repo_id) is not str or str(UUID(self.repo_id)) != self.repo_id or UUID(self.repo_id).version != 4:
                 raise ValueError('invalid worker repository ID')
         elif self.repo_id is not None:
             raise ValueError('global lock carries repository ID')
@@ -31,9 +31,10 @@ class Progress:
     blocked_on: LockReference | None = None
 
     def __post_init__(self):
-        if self.status not in STATUSES:
+        if type(self.status) is not str or self.status not in STATUSES:
             raise ValueError('invalid automatic progress')
-        if (self.status == 'locked') != isinstance(self.blocked_on, LockReference):
+        if ((self.status == 'locked') != isinstance(self.blocked_on, LockReference)
+                or (self.status != 'locked' and self.blocked_on is not None)):
             raise ValueError('invalid automatic lock progress')
 
 
@@ -67,9 +68,8 @@ def encode_scope(targets) -> bytes:
     return raw
 
 
-def decode_scope(raw: bytes):
-    if len(raw) > MAX_REQUEST_BYTES:
-        raise ValueError('worker scope exceeds request limit')
+def decode_document(raw: bytes) -> object:
+    """Strict UTF-8 JSON shared by private request and response boundaries."""
     def reject_constant(value):
         raise ValueError('non-finite worker input')
     def unique(pairs):
@@ -79,7 +79,16 @@ def decode_scope(raw: bytes):
                 raise ValueError('duplicate worker key')
             result[key] = value
         return result
-    document = json.loads(raw, parse_constant=reject_constant, object_pairs_hook=unique)
+    try:
+        return json.loads(raw.decode('utf-8'), parse_constant=reject_constant, object_pairs_hook=unique)
+    except RecursionError as exc:
+        raise ValueError('worker document nesting is too deep') from exc
+
+
+def decode_scope(raw: bytes):
+    if len(raw) > MAX_REQUEST_BYTES:
+        raise ValueError('worker scope exceeds request limit')
+    document = decode_document(raw)
     if (not isinstance(document, dict) or set(document) != {'version', 'exchanges'}
             or type(document['version']) is not int or document['version'] != 1):
         raise ValueError('invalid worker scope envelope')
@@ -93,13 +102,13 @@ def decode_scope(raw: bytes):
         if not isinstance(entry, dict) or set(entry) != {'directory', 'device', 'inode', 'repository_ids'}:
             raise ValueError('invalid worker exchange')
         directory = entry['directory']
-        if not isinstance(directory, str) or not Path(directory).is_absolute() or directory in seen:
+        if not isinstance(directory, str) or '\0' in directory or not Path(directory).is_absolute() or directory in seen:
             raise ValueError('invalid worker directory')
         seen.add(directory)
         if any(type(entry[k]) is not int or entry[k] < 0 for k in ('device', 'inode')):
             raise ValueError('invalid worker physical identity')
         ids = entry['repository_ids']
-        if (not isinstance(ids, list) or not ids or any(not isinstance(v, str) or str(UUID(v)) != v for v in ids)
+        if (not isinstance(ids, list) or not ids or any(not isinstance(v, str) or str(UUID(v)) != v or UUID(v).version != 4 for v in ids)
                 or len(set(ids)) != len(ids)):
             raise ValueError('invalid worker owners')
     return entries

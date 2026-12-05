@@ -84,3 +84,67 @@ def test_core_exposes_missing_exchange_hint_without_creating_or_approving_it(tmp
     with pytest.raises(api.PatchHarborError):
         api.watch_targets()
     assert not exchange.exists()
+
+
+@pytest.mark.parametrize('status, code, progress', [
+    ('attempted', 0, 'no_candidate'),
+    ('attempted', 23, 'no_candidate'),
+    ('attempted', 23, 'error'),
+    ('no_candidate', 10, 'attempted'),
+    ('no_candidate', 10, 'dry_run'),
+])
+def test_progress_cannot_override_the_complete_execution_result(status, code, progress):
+    from tests.watcher_support import completion_document
+    document = completion_document(status, code=code)
+    document['watcher_progress']['status'] = progress
+    result = ExecuteCompletion(code, document, None, '')
+    assert result.validated is None
+    assert result.execute_result is None
+    assert result.progress == Progress('error')
+
+
+@pytest.mark.parametrize('actual', [0, 1, -9, True])
+def test_idle_document_never_hides_a_disagreeing_real_worker_status(actual):
+    from tests.watcher_support import completion_document
+    document = completion_document()
+    result = ExecuteCompletion(actual, document, None, '')
+    assert result.validated is None and result.progress == Progress('error')
+
+
+@pytest.mark.parametrize('payload', [
+    b'{"watcher_progress":{"status":"no_candidate"},"watcher_progress":{}}',
+    b'{"output_version":NaN}', b'{"output_version":Infinity}',
+    pytest.param(b'[' * 2000 + b'0' + b']' * 2000, id='deep-response'),
+    b'\xff', b'\xef\xbb\xbf{}', '{}'.encode('utf-16'),
+])
+def test_malformed_worker_json_is_a_transport_error(monkeypatch, payload):
+    from patchharbor_watcher import execute_boundary
+    monkeypatch.setattr(execute_boundary.subprocess, 'run', lambda *args, **kwargs:
+        SimpleNamespace(returncode=10, stdout=payload, stderr=b'worker diagnostic'))
+    result = delegate_to_automatic_execute()
+    assert result.execute_result is None and result.validated is None
+    assert result.invalid_response_text == payload.decode('utf-8', errors='replace')
+    assert result.stderr_text == 'worker diagnostic'
+    assert result.progress == Progress('error')
+
+
+@pytest.mark.parametrize('document', [
+    {'version': 1, 'status': [], 'blocked_on': None},
+    {'version': 1, 'status': 'locked', 'blocked_on': {'kind': [], 'repo_id': None}},
+    {'version': 1, 'status': 'error', 'blocked_on': False},
+])
+def test_bad_progress_types_are_expected_validation_errors(document):
+    with pytest.raises(ValueError):
+        read_progress(document)
+
+
+def test_posix_status_narrowing_is_checked_without_misclassifying_the_child():
+    import os
+    if os.name != 'posix':
+        pytest.skip('POSIX native process status')
+    from tests.watcher_support import completion_document
+    document = completion_document('attempted', code=300)
+    completion = ExecuteCompletion(44, document, None, '')
+    assert completion.validated.primary_result.entrypoint_exit_code == 300
+    assert completion.validated.success is False
+    assert completion.progress.status == 'attempted'
