@@ -27,7 +27,7 @@ from patchharbor.models import (
     RepositorySnapshot,
     RepositoryState,
 )
-from patchharbor.registry import load_registry
+from patchharbor.registry import load_registry, require_registered_mapping
 from patchharbor.repository import (
     inspect_local_registration,
     inspect_repository,
@@ -63,27 +63,6 @@ def _require_clean_for_registration(repository: RepositoryPath) -> None:
         raise _error("repository state is not clean")
 
 
-def _require_registered_mapping(
-    snapshot: RegistrySnapshot,
-    repo_id: RepositoryId,
-    repository: RepositoryPath,
-) -> None:
-    id_matches = tuple(
-        mapping
-        for mapping in snapshot.repositories
-        if mapping.repo_id == repo_id
-    )
-    path_matches = tuple(
-        mapping
-        for mapping in snapshot.repositories
-        if mapping.repository_path == repository
-    )
-    if len(id_matches) != 1 or id_matches[0].repository_path != repository:
-        raise _error("repository identity is not registered for this path")
-    if len(path_matches) != 1 or path_matches[0].repo_id != repo_id:
-        raise _error("repository path has conflicting registrations")
-
-
 def _registered_identity(
     paths: RegistrationUserPaths,
     repository: RepositoryPath,
@@ -91,7 +70,7 @@ def _registered_identity(
     repo_id, _ = inspect_local_registration(repository)
     if repo_id is None:
         raise _error("repository has no local PatchHarbor identity")
-    _require_registered_mapping(load_registry(paths), repo_id, repository)
+    require_registered_mapping(load_registry(paths), repo_id, repository)
     return repo_id
 
 

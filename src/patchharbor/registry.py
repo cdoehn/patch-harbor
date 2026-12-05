@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from patchharbor.errors import PatchHarborError, registry_error
+from patchharbor.errors import PatchHarborError, registry_error, repository_resolution_error
 from patchharbor.json_document import DuplicateJsonKey, parse_json_value
 from patchharbor.models import (
     RegistryMapping,
@@ -81,6 +81,31 @@ def registry_snapshot(
             )
         )
     )
+
+
+def require_registered_mapping(
+    snapshot: RegistrySnapshot,
+    repo_id: RepositoryId,
+    repository: RepositoryPath,
+) -> None:
+    """Require exactly one registration for both the repository ID and path."""
+    id_matches = tuple(
+        mapping for mapping in snapshot.repositories if mapping.repo_id == repo_id
+    )
+    path_matches = tuple(
+        mapping
+        for mapping in snapshot.repositories
+        if mapping.repository_path == repository
+    )
+    if len(id_matches) != 1 or id_matches[0].repository_path != repository:
+        raise repository_resolution_error(
+            "repository identity is not registered for this path"
+        )
+    if len(path_matches) != 1 or path_matches[0].repo_id != repo_id:
+        raise repository_resolution_error(
+            "repository path has conflicting registrations"
+        )
+
 
 
 def _registry_entries(snapshot: RegistrySnapshot) -> RegistryEntries:

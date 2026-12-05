@@ -29,7 +29,7 @@ from patchharbor.models import (
     RepositoryPath,
 )
 from patchharbor.task_manifest import TaskManifest
-from patchharbor.registry import load_registry
+from patchharbor.registry import load_registry, require_registered_mapping
 from patchharbor.repository import inspect_local_registration, inspect_repository_root
 from patchharbor.result_bundle_handoff import create_reference_handoff
 from patchharbor.result_bundle_capture import capture_reference_bundle
@@ -141,29 +141,6 @@ def _remove_private_run_directory(run_directory: Path) -> None:
     remove_private_request_directory(run_directory)
 
 
-def _require_registered_mapping(
-    snapshot: RegistrySnapshot,
-    repo_id: RepositoryId,
-    repository: RepositoryPath,
-) -> None:
-    id_matches = tuple(
-        mapping for mapping in snapshot.repositories if mapping.repo_id == repo_id
-    )
-    path_matches = tuple(
-        mapping
-        for mapping in snapshot.repositories
-        if mapping.repository_path == repository
-    )
-    if len(id_matches) != 1 or id_matches[0].repository_path != repository:
-        raise repository_resolution_error(
-            "repository identity is not registered for this path"
-        )
-    if len(path_matches) != 1 or path_matches[0].repo_id != repo_id:
-        raise repository_resolution_error(
-            "repository path has conflicting registrations"
-        )
-
-
 def _registered_identity(
     snapshot: RegistrySnapshot,
     repository: RepositoryPath,
@@ -173,7 +150,7 @@ def _registered_identity(
         raise repository_resolution_error(
             "repository has no local PatchHarbor identity"
         )
-    _require_registered_mapping(snapshot, repo_id, repository)
+    require_registered_mapping(snapshot, repo_id, repository)
     return repo_id
 
 
