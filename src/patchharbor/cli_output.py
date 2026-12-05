@@ -78,6 +78,24 @@ def _write_emergency_diagnostics_notice(
         )
 
 
+def _write_execute_footer(
+    report: RunReport,
+    *,
+    json_output: bool,
+    stderr: TextIO,
+) -> int:
+    """Write guidance and emergency diagnostics once, then return the run's exit code."""
+    if not json_output:
+        _write_guidance('execute', stderr, success=report.process_exit_code == 0,
+                        path=report.result_bundle.path, dry_run=report.dry_run)
+    _write_emergency_diagnostics_notice(
+        report.result_bundle.emergency_diagnostics_path,
+        failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
+        stderr=stderr,
+    )
+    return report.process_exit_code
+
+
 def _write_execute_completion(
     report: RunReport,
     *,
@@ -106,15 +124,7 @@ def _write_execute_completion(
             )
             print(f"repository_path: {report.resolved_repository}", file=stdout)
             print(f"result_bundle_path: {report.result_bundle.path}", file=stdout)
-    if not json_output:
-        _write_guidance('execute', stderr, success=report.process_exit_code == 0,
-                        path=report.result_bundle.path, dry_run=report.dry_run)
-    _write_emergency_diagnostics_notice(
-        report.result_bundle.emergency_diagnostics_path,
-        failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
-        stderr=stderr,
-    )
-    return report.process_exit_code
+    return _write_execute_footer(report, json_output=json_output, stderr=stderr)
 
 
 def _presented_completion(

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 import patchharbor.api as api
-from patchharbor.api import PatchHarborError, BundlePublicationStatus
+from patchharbor.api import PatchHarborError
 from patchharbor.context_output import context_json_result, write_context_block
 from patchharbor.errors import format_tool_message
 from patchharbor.cli_style import summary_heading
@@ -34,6 +34,7 @@ from patchharbor.cli_output import (
     _presented_completion,
     _progress_observer,
     _write_execute_completion,
+    _write_execute_footer,
     _write_command_error,
     _write_emergency_diagnostics_notice,
     _write_json_document,
@@ -426,14 +427,7 @@ def _execute_command(
             return _write_execute_completion(
                 report, json_output=False, stdout=visible_stdout, stderr=visible_stderr,
             )
-        _write_guidance('execute', visible_stderr, success=report.process_exit_code == 0,
-                        path=report.result_bundle.path, dry_run=report.dry_run)
-        _write_emergency_diagnostics_notice(
-            report.result_bundle.emergency_diagnostics_path,
-            failed=report.result_bundle.status is BundlePublicationStatus.FAILED,
-            stderr=visible_stderr,
-        )
-        return report.process_exit_code
+        return _write_execute_footer(report, json_output=False, stderr=visible_stderr)
 
 
 def _unregister_command(
