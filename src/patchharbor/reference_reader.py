@@ -20,9 +20,8 @@ from patchharbor.bundle_handoff import (
 )
 from patchharbor.bundle_names import validate_bundle_suffix
 from patchharbor.bundle_paths import BundlePathError, normalize_bundle_path
-from patchharbor.errors import ErrorKind, FailureReason, PatchHarborError
+from patchharbor.errors import FailureReason, PatchHarborError
 from patchharbor.exchange_state import ExchangeTaskSelection
-from patchharbor.exit_status import reason_for_exit_code
 from patchharbor.json_document import parse_json_document as _document
 from patchharbor.result_pyz import ReferencePyzRuntime, read_reference_pyz
 from patchharbor.models import BundlePayload, GitObjectFormat, GitObjectId, RepositoryId
@@ -134,10 +133,6 @@ class CapturedReference:
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
-
-
-def _primary(document: object) -> PrimaryResult:
-    return PrimaryResult.from_document(document)
 
 
 def _hex_digest(value: object) -> bool:
@@ -291,7 +286,7 @@ def _parse_reference_payloads(payloads: tuple[BundlePayload, ...], *,
              and (PurePosixPath(path).is_absolute() or PureWindowsPath(path).is_absolute()),
              "invalid recorded repository path")
     _require(type(run["warnings"]) is list and all(type(w) is str for w in run["warnings"]), "invalid warnings")
-    primary = _primary(run["primary_result"])
+    primary = PrimaryResult.from_document(run["primary_result"])
     _require(manifest["primary_result"] == primary.kind.value
              and manifest["entrypoint_started"] == manifest["execution_present"]
              == run["execution_present"] == primary.entrypoint_started

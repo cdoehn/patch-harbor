@@ -99,6 +99,8 @@ class RunToolError:
     reason: FailureReason
 
     def __post_init__(self) -> None:
+        if not isinstance(self.kind, ErrorKind) or type(self.message) is not str:
+            raise ValueError("tool failure requires a typed category and text")
         if not isinstance(self.reason, FailureReason):
             raise ValueError("tool failure requires a FailureReason")
         object.__setattr__(self, "message", sanitize_structured_text(self.message))
@@ -520,10 +522,6 @@ class ExecutePrimaryOutcome:
                 raise ValueError("primary tool failure reasons disagree")
 
     @classmethod
-    def success(cls) -> ExecutePrimaryOutcome:
-        return cls(result=PrimaryResult.success_result())
-
-    @classmethod
     def dry_run_success(cls) -> ExecutePrimaryOutcome:
         return cls(result=PrimaryResult.dry_run_success_result())
 
@@ -629,17 +627,19 @@ class ExecutePrimaryOutcome:
 class BundlePublicationResult:
     """Result-Bundle outcome kept separate from the primary result."""
 
-    attempted: bool
     status: BundlePublicationStatus
     path: Path | None = None
     error: str | None = None
     emergency_diagnostics_path: Path | None = None
 
     def __post_init__(self) -> None:
-        if self.status is BundlePublicationStatus.NOT_ATTEMPTED and self.attempted:
-            raise ValueError("not_attempted Result Bundle cannot be attempted")
-        if self.status is not BundlePublicationStatus.NOT_ATTEMPTED and not self.attempted:
-            raise ValueError("created or failed Result Bundle must be attempted")
+        if not isinstance(self.status, BundlePublicationStatus):
+            raise ValueError("bundle publication requires a typed status")
+        if self.error is not None and type(self.error) is not str:
+            raise ValueError("bundle publication error must be text")
+        if any(path is not None and not isinstance(path, Path)
+               for path in (self.path, self.emergency_diagnostics_path)):
+            raise ValueError("bundle publication paths must be Path values")
         if self.status is BundlePublicationStatus.CREATED:
             if (
                 self.path is None
@@ -673,6 +673,10 @@ class BundlePublicationResult:
             )
 
     @property
+    def attempted(self) -> bool:
+        return self.status is not BundlePublicationStatus.NOT_ATTEMPTED
+
+    @property
     def status_text(self) -> str:
         """Return the stable public Result-Bundle status."""
         return self.status.value
@@ -680,7 +684,6 @@ class BundlePublicationResult:
     @classmethod
     def created(cls, path: Path) -> BundlePublicationResult:
         return cls(
-            attempted=True,
             status=BundlePublicationStatus.CREATED,
             path=path,
         )
@@ -688,7 +691,6 @@ class BundlePublicationResult:
     @classmethod
     def failed(cls, error: str) -> BundlePublicationResult:
         return cls(
-            attempted=True,
             status=BundlePublicationStatus.FAILED,
             error=error,
         )
@@ -696,7 +698,6 @@ class BundlePublicationResult:
     @classmethod
     def not_attempted(cls, error: str) -> BundlePublicationResult:
         return cls(
-            attempted=False,
             status=BundlePublicationStatus.NOT_ATTEMPTED,
             error=error,
         )
@@ -785,6 +786,14 @@ class RunReport:
     automatic: AutomaticExecuteResult | None = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.operation, RunOperation) or type(self.dry_run) is not bool:
+            raise ValueError("run operation and dry-run flag require exact types")
+        if not isinstance(self.primary_result, PrimaryResult) or not isinstance(self.result_bundle, BundlePublicationResult):
+            raise ValueError("run requires validated primary and publication outcomes")
+        if self.dry_run and self.primary_result.entrypoint_started:
+            raise ValueError("dry runs cannot start an entrypoint")
+        if self.primary_result.kind is PrimaryResultKind.DRY_RUN_SUCCESS and not self.dry_run:
+            raise ValueError("dry-run success requires a dry run")
         object.__setattr__(
             self,
             "warnings",
@@ -803,6 +812,8 @@ class RunReport:
             if self.operation is not RunOperation.EXECUTE or self.dry_run or not self.repository_resolved:
                 raise ValueError("attempt persistence requires a resolved, real Execute")
         if self.operation is RunOperation.EXECUTE:
+            if self.primary_result.kind is PrimaryResultKind.SUCCESS and not self.execution_present:
+                raise ValueError("successful Execute requires a completed entrypoint")
             if self.repository_resolved != (self.context is not None):
                 raise ValueError(
                     "safe Execute repository resolution requires one complete context"
@@ -921,7 +932,7 @@ class RunReport:
 
     @property
     def process_exit_code(self) -> int:
-        """Return the completion code derived from the two run outcomes."""
+        """Return completion priority across execution, publication and persistence."""
         return completed_process_exit_code(
             operation=self.operation,
             primary_result=self.primary_result,

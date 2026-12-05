@@ -26,3 +26,10 @@ final ledger bookkeeping; completion may report a later persistence failure.
 No new automatic retries, rollback, weakened admission or old-schema migration
 are introduced. Process cancellation and genuine programming errors retain their
 own handling; a broad catch-all is not an input validation strategy.
+
+
+Outcome decisions: primary success/timeout/interruption and bundle-attempted flags
+are derived from validated variants. Reader and monitor share the primary decoder.
+Execute JSON version 3 additionally exposes final attempt persistence; published
+Result run evidence retains its publication-time status. No legacy decoder or
+migration is introduced. Later ledger failures never replace original child facts.

@@ -475,14 +475,12 @@ def test_primary_kind_rejects_conflicting_constructor_facts(fields):
 def test_result_bundle_outcome_rejects_inconsistent_state(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         BundlePublicationResult(
-            attempted=True,
             status=BundlePublicationStatus.CREATED,
             path=tmp_path / "bundle.zip",
             emergency_diagnostics_path=tmp_path / "emergency",
         )
     with pytest.raises(ValueError):
         BundlePublicationResult(
-            attempted=True,
             status=BundlePublicationStatus.FAILED,
         )
 
@@ -903,3 +901,26 @@ def test_application_publishes_once_and_retains_child_outcome_on_ledger_failure(
     assert completed.as_run_document() == published[0].as_run_document()
     assert completed.result_bundle is published[0].result_bundle
     assert completed.process_exit_code == (10 if exit_code == 0 else exit_code)
+
+
+@pytest.mark.parametrize("fields", [
+    {"status": "created", "path": Path("result.zip")},
+    {"status": BundlePublicationStatus.CREATED, "path": "result.zip"},
+    {"status": BundlePublicationStatus.FAILED, "error": 123},
+    {"status": BundlePublicationStatus.NOT_ATTEMPTED, "path": Path("result.zip"), "error": "no context"},
+])
+def test_publication_requires_a_valid_typed_variant(fields):
+    with pytest.raises(ValueError):
+        BundlePublicationResult(**fields)
+
+
+@pytest.mark.parametrize("factory, attempted", [
+    (lambda path: BundlePublicationResult.created(path), True),
+    (lambda path: BundlePublicationResult.failed("failed"), True),
+    (lambda path: BundlePublicationResult.not_attempted("no context"), False),
+])
+def test_publication_attempt_flag_is_derived_and_roundtrips(tmp_path, factory, attempted):
+    result = factory(tmp_path / "result.zip")
+    assert result.attempted is attempted
+    assert result.as_run_document()["attempted"] is attempted
+    assert result.as_execute_document()["attempted"] is attempted

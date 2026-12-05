@@ -4,7 +4,7 @@ import math
 from uuid import UUID
 
 from patchharbor.json_document import parse_json_document
-from patchharbor.reference_reader import _primary
+from patchharbor.run_report import PrimaryResult
 from patchharbor.monitor_activity import HISTORY_LIMIT, STATUSES
 
 MAX_DOCUMENT = 256 * 1024
@@ -112,7 +112,7 @@ def parse_live(content, name):
     if data.get('entrypoint_exit_code') is not None and type(data['entrypoint_exit_code']) is not int:
         raise ValueError('invalid exit code')
     if data.get('primary_result') is not None:
-        _primary(data['primary_result'])
+        PrimaryResult.from_document(data['primary_result'])
     if data.get('result_status') is not None and data['result_status'] not in ('created', 'failed', 'not_attempted'):
         raise ValueError('invalid Result publication status')
     if row['kind'] == 'execute' and (not data.get('run_id') or data.get('origin') not in ('manual', 'automatic') or type(data.get('dry_run')) is not bool):
