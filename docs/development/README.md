@@ -33,3 +33,7 @@ Its installed and generated resource name remains `CHAT_INSTRUCTIONS.md`.
 The source API document is packaged as `python-api.md`; changing the source
 location does not change those artifact contracts. Executable integration
 examples live in `examples/` and are tested through their actual consumers.
+
+
+The [outcome and data-contract refactoring plan](plans/right-contracts/commit-plan.md)
+covers the next development bundle and its independent full-suite Apply gates.

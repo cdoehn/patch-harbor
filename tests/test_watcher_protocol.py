@@ -174,3 +174,32 @@ def test_validated_response_does_not_swallow_programming_errors(monkeypatch):
     monkeypatch.setattr(api.ExecuteCompletionData, 'from_document', broken)
     with pytest.raises(RuntimeError, match='implementation bug'):
         ExecuteCompletion(10, completion_document(), None, '')
+
+
+@pytest.mark.parametrize('raw', [b'1e9999', b'{"version":1,"exchanges":-1e9999}'])
+def test_private_request_and_response_use_the_same_strict_json_boundary(raw):
+    from patchharbor_watcher.protocol import decode_document
+    with pytest.raises(ValueError):
+        decode_document(raw)
+    with pytest.raises(ValueError):
+        decode_scope(raw)
+
+
+
+def test_private_json_normalizes_backend_recursion_failure(monkeypatch):
+    from types import SimpleNamespace
+    import patchharbor_watcher.protocol as protocol
+    failure = RecursionError('backend nesting limit')
+    def limited(*args, **kwargs):
+        raise failure
+    monkeypatch.setattr(protocol, 'json', SimpleNamespace(loads=limited))
+    for decode in (protocol.decode_document, protocol.decode_scope):
+        with pytest.raises(ValueError, match='nesting') as caught:
+            decode(b'{"version":1,"exchanges":null}')
+        assert caught.value.__cause__ is failure
+
+
+def test_deep_worker_scope_is_rejected_even_when_json_backend_accepts_the_array():
+    # Request schema requires a closed object regardless of decoder capacity.
+    with pytest.raises(ValueError):
+        decode_scope(b'[' * 2000 + b'0' + b']' * 2000)

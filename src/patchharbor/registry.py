@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from patchharbor.errors import PatchHarborError, registry_error, repository_resolution_error
-from patchharbor.json_document import DuplicateJsonKey, parse_json_value
+from patchharbor.json_document import parse_json_value
 from patchharbor.models import (
     RegistryMapping,
     RegistrySnapshot,

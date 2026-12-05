@@ -31,13 +31,13 @@ def _finite_float(value: str) -> float:
     return number
 
 
-def parse_json_value(text: str, *, reject_non_finite: bool = True) -> object:
+def parse_json_value(text: str) -> object:
     """Decode unique JSON values; normalize input nesting failures for adapters."""
     try:
         return json.loads(
             text, object_pairs_hook=_unique_object,
-            parse_constant=_invalid_constant if reject_non_finite else None,
-            parse_float=_finite_float if reject_non_finite else float,
+            parse_constant=_invalid_constant,
+            parse_float=_finite_float,
         )
     except RecursionError as exc:
         raise ValueError("JSON document nesting is too deep") from exc

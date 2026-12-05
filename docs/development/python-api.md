@@ -908,3 +908,20 @@ Malformed, truncated, duplicate-key or excessively nested JSON is a worker error
 its text and stderr remain diagnostic evidence. Only validated metadata can
 request a drain, a lock probe or idle waiting. Reading or modifying a diagnostic
 copy cannot change the scheduling decision.
+
+
+### Strict local JSON contracts
+
+Registry, repository configuration, Exchange processing state and task/reference
+metadata accept only the current closed schema. Versions require exact integers:
+booleans, floating-point versions, older versions and unknown versions are errors.
+UTF-8 JSON has unique keys and finite numbers, including exponent notation.
+Syntax, encoding and decoder nesting failures become the owning domain error;
+invalid stored bytes are neither rewritten nor automatically migrated. Unexpected
+programming errors still propagate.
+
+Core uses `json_document.parse_json_value` for syntax and validates fields at each
+domain boundary. The separate watcher uses its private strict protocol decoder
+and consumes Core completion facts through the public API. Standalone runtime
+recipe/build helpers retain their independent readers because they must work
+without importing the installed product. No permissive Core parser mode remains.

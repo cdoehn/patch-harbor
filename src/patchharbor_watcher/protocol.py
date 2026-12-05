@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import math
 from pathlib import Path
 from uuid import UUID
 
@@ -72,6 +73,11 @@ def decode_document(raw: bytes) -> object:
     """Strict UTF-8 JSON shared by private request and response boundaries."""
     def reject_constant(value):
         raise ValueError('non-finite worker input')
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('non-finite worker number')
+        return number
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -80,7 +86,8 @@ def decode_document(raw: bytes) -> object:
             result[key] = value
         return result
     try:
-        return json.loads(raw.decode('utf-8'), parse_constant=reject_constant, object_pairs_hook=unique)
+        return json.loads(raw.decode('utf-8'), parse_constant=reject_constant,
+                          parse_float=finite_float, object_pairs_hook=unique)
     except RecursionError as exc:
         raise ValueError('worker document nesting is too deep') from exc
 
