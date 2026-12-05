@@ -896,3 +896,15 @@ Exit priority is primary failure, publication failure, then persistence failure.
 excludes subsequent ledger persistence and retains the exit status known at
 publication. Thus its bytes remain valid for recovery even when final ledger
 bookkeeping fails. The Execute completion reports the later failure separately.
+
+
+`api.ExecuteCompletionData.from_document(document)` validates the entire current
+Execute JSON envelope into immutable facts. It rejects missing/extra fields,
+wrong versions, incorrect scalar types and contradictory outcome/status data.
+It performs no filesystem lookup and does not authorize an Execute operation.
+The watcher validates this envelope, its private progress metadata and the real
+worker process status once. POSIX process-status narrowing is accounted for.
+Malformed, truncated, duplicate-key or excessively nested JSON is a worker error;
+its text and stderr remain diagnostic evidence. Only validated metadata can
+request a drain, a lock probe or idle waiting. Reading or modifying a diagnostic
+copy cannot change the scheduling decision.

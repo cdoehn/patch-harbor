@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
+import json
 import os
 import subprocess
 import sys
@@ -15,41 +16,53 @@ from patchharbor_watcher.protocol import Progress, decode_document, encode_scope
 DEFAULT_EXECUTE_COMMAND = (sys.executable, "-m", "patchharbor_watcher.worker")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class ExecuteCompletion:
-    """Worker transport plus fully validated Core completion facts."""
+    """Immutable validated facts plus a defensive copy of the wire evidence."""
 
     process_exit_code: int
-    execute_result: dict[str, object] | None
     invalid_response_text: str | None
     stderr_text: str
-    validated: api.ExecuteCompletionData | None = field(init=False, default=None)
-    _progress: Progress = field(init=False, default_factory=lambda: Progress('error'))
+    validated: api.ExecuteCompletionData | None
+    _response_json: str | None
+    _progress: Progress
 
-    def __post_init__(self) -> None:
-        if self.execute_result is None:
+    def __init__(self, process_exit_code: int, execute_result: dict[str, object] | None,
+                 invalid_response_text: str | None, stderr_text: str) -> None:
+        object.__setattr__(self, 'process_exit_code', process_exit_code)
+        object.__setattr__(self, 'invalid_response_text', invalid_response_text)
+        object.__setattr__(self, 'stderr_text', stderr_text)
+        object.__setattr__(self, 'validated', None)
+        object.__setattr__(self, '_response_json', None)
+        object.__setattr__(self, '_progress', Progress('error'))
+        if execute_result is None:
             return
         try:
-            document = self.execute_result
-            if self.invalid_response_text is not None:
+            if invalid_response_text is not None:
                 raise ValueError('worker response was already rejected')
-            if type(document) is not dict or 'watcher_progress' not in document:
+            if type(execute_result) is not dict or 'watcher_progress' not in execute_result:
                 raise ValueError('worker response requires progress')
             facts = api.ExecuteCompletionData.from_document({
-                key: value for key, value in document.items() if key != 'watcher_progress'
+                key: value for key, value in execute_result.items() if key != 'watcher_progress'
             })
             # POSIX SystemExit is narrowed to the native unsigned 8-bit status.
             native_code = facts.process_exit_code & 255 if os.name == 'posix' else facts.process_exit_code
-            if type(self.process_exit_code) is not int or self.process_exit_code != native_code:
+            if type(process_exit_code) is not int or process_exit_code != native_code:
                 raise ValueError('worker process status contradicts its completion')
-            progress = read_progress(document['watcher_progress'])
+            progress = read_progress(execute_result['watcher_progress'])
             _validate_progress(facts, progress)
+            frozen_document = json.dumps(execute_result, ensure_ascii=True, allow_nan=False, separators=(',', ':'))
         except (ValueError, RecursionError):
-            object.__setattr__(self, 'invalid_response_text', self.invalid_response_text or repr(self.execute_result))
-            object.__setattr__(self, 'execute_result', None)
+            object.__setattr__(self, 'invalid_response_text', invalid_response_text or repr(execute_result))
             return
         object.__setattr__(self, 'validated', facts)
         object.__setattr__(self, '_progress', progress)
+        object.__setattr__(self, '_response_json', frozen_document)
+
+    @property
+    def execute_result(self) -> dict[str, object] | None:
+        """Return diagnostic evidence without exposing mutable scheduling facts."""
+        return None if self._response_json is None else json.loads(self._response_json)
 
     @property
     def progress(self) -> Progress:
@@ -125,5 +138,6 @@ def delegate_to_automatic_execute(
         stderr_text=completed.stderr.decode("utf-8", errors="replace"),
     )
     if completion.validated is None:
-        return replace(completion, invalid_response_text=completed.stdout.decode('utf-8', errors='replace'))
+        return ExecuteCompletion(completed.returncode, None,
+                                 completed.stdout.decode('utf-8', errors='replace'), completion.stderr_text)
     return completion

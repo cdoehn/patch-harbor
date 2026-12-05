@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 import json
+from pathlib import Path
 import time
 from typing import TextIO
 from queue import Empty, Queue
@@ -59,26 +60,21 @@ def _canonical_json(value: object) -> str:
 def _execute_error_document(
     completion: ExecuteCompletion,
 ) -> dict[str, object] | None:
-    response = completion.execute_result
-    if not isinstance(response, dict):
+    facts = completion.validated
+    if facts is None or facts.error is None:
         return None
-    error = response.get("error")
-    return error if isinstance(error, dict) else None
+    return facts.error.as_document(
+        emergency_diagnostics_path=(None if facts.emergency_diagnostics_path is None
+                                    else Path(facts.emergency_diagnostics_path)),
+    )
 
 
 def _shared_poll_outcome(completion: ExecuteCompletion) -> WatcherPollOutcome:
-    response = completion.execute_result
-    if (
-        completion.progress.status == 'attempted'
-        and
-        completion.process_exit_code == 0
-        and isinstance(response, dict)
-        and response.get("command") == "execute"
-        and response.get("success") is True
-        and response.get("process_exit_code") == 0
-    ):
+    facts = completion.validated
+    if facts is None:
+        return WatcherPollOutcome.ERROR
+    if completion.progress.status == 'attempted' and facts.success:
         return WatcherPollOutcome.EXECUTED
-
     if completion.progress.status == 'no_candidate':
         return WatcherPollOutcome.WAITING
     return WatcherPollOutcome.ERROR

@@ -841,6 +841,10 @@ def test_late_ledger_failure_preserves_execution_and_published_evidence(
     assert document["result"]["primary_result"] == outcome.result.as_execute_document()
     assert document["result"]["attempt_persistence"]["error"]["patchharbor_error_code"] == 10
     assert document["result"]["attempt_persistence"]["status"] == "failed"
+    from patchharbor.execute_completion import ExecuteCompletionData
+    decoded = ExecuteCompletionData.from_document(document)
+    assert decoded.primary_result == completed.primary_result
+    assert decoded.attempt_persistence == completed.attempt_persistence
     with pytest.raises(ValueError, match="already completed"):
         completed.with_attempt_persistence(AttemptPersistenceResult.recorded())
 

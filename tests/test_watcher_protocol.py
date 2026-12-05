@@ -148,3 +148,29 @@ def test_posix_status_narrowing_is_checked_without_misclassifying_the_child():
     assert completion.validated.primary_result.entrypoint_exit_code == 300
     assert completion.validated.success is False
     assert completion.progress.status == 'attempted'
+
+
+
+def test_mutating_wire_documents_cannot_change_validated_facts_or_scheduler_decisions():
+    from patchharbor_watcher.loop import WatcherPollOutcome, _shared_poll_outcome
+    from tests.watcher_support import completion_document
+    document = completion_document()
+    completion = ExecuteCompletion(10, document, None, '')
+    document['watcher_progress']['status'] = 'attempted'
+    document['success'] = True
+    diagnostic_copy = completion.execute_result
+    diagnostic_copy['result']['primary_result']['kind'] = 'success'
+    assert completion.progress == Progress('no_candidate')
+    assert completion.validated.success is False
+    assert completion.execute_result['success'] is False
+    assert completion.execute_result['result']['primary_result']['kind'] == 'validation_error'
+    assert _shared_poll_outcome(completion) is WatcherPollOutcome.WAITING
+
+
+def test_validated_response_does_not_swallow_programming_errors(monkeypatch):
+    from tests.watcher_support import completion_document
+    def broken(_document):
+        raise RuntimeError('implementation bug')
+    monkeypatch.setattr(api.ExecuteCompletionData, 'from_document', broken)
+    with pytest.raises(RuntimeError, match='implementation bug'):
+        ExecuteCompletion(10, completion_document(), None, '')
