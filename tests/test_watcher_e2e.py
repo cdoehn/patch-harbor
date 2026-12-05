@@ -41,14 +41,15 @@ from tests.registration_support import (
 pytestmark = pytest.mark.e2e
 
 
-def _write_lock_protected_package(
+def _write_watcher_package(
     path: Path,
     context: dict[str, object],
+    entrypoint: str,
 ) -> None:
     entrypoint_name = native_value("run.sh", "run.ps1")
     manifest = {
         "marker": TASK_MARKER,
-    "patchharbor_version": __version__,
+        "patchharbor_version": __version__,
         "format_version": TASK_FORMAT_VERSION,
         "repo_id": context["repo_id"],
         "base_commit": context["base_commit"],
@@ -56,10 +57,6 @@ def _write_lock_protected_package(
         "fingerprint_algorithm": FINGERPRINT_ALGORITHM,
         "entrypoint": entrypoint_name,
     }
-    entrypoint = native_script(
-        "printf executed > watcher-executed.txt",
-        "[System.IO.File]::WriteAllText('watcher-executed.txt', 'executed')",
-    )
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr(
             "task.json",
@@ -71,6 +68,17 @@ def _write_lock_protected_package(
             ).encode("utf-8"),
         )
         archive.writestr(entrypoint_name, entrypoint.encode("utf-8"))
+
+
+def _write_lock_protected_package(
+    path: Path,
+    context: dict[str, object],
+) -> None:
+    entrypoint = native_script(
+        "printf executed > watcher-executed.txt",
+        "[System.IO.File]::WriteAllText('watcher-executed.txt', 'executed')",
+    )
+    _write_watcher_package(path, context, entrypoint)
 
 
 def test_watcher_retries_after_core_repository_lock_is_released(
@@ -154,32 +162,11 @@ def _write_automatic_watcher_package(
     path: Path,
     context: dict[str, object],
 ) -> None:
-    entrypoint_name = native_value("run.sh", "run.ps1")
-    manifest = {
-        "marker": TASK_MARKER,
-    "patchharbor_version": __version__,
-        "format_version": TASK_FORMAT_VERSION,
-        "repo_id": context["repo_id"],
-        "base_commit": context["base_commit"],
-        "state_fingerprint": context["state_fingerprint"],
-        "fingerprint_algorithm": FINGERPRINT_ALGORITHM,
-        "entrypoint": entrypoint_name,
-    }
     entrypoint = native_script(
         "printf x >> watcher-automatic-runs.txt",
         "[System.IO.File]::AppendAllText('watcher-automatic-runs.txt', 'x')",
     )
-    with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr(
-            "task.json",
-            json.dumps(
-                manifest,
-                ensure_ascii=False,
-                allow_nan=False,
-                separators=(",", ":"),
-            ).encode("utf-8"),
-        )
-        archive.writestr(entrypoint_name, entrypoint.encode("utf-8"))
+    _write_watcher_package(path, context, entrypoint)
 
 
 def test_shared_watcher_delegates_discovery_identity_and_retry_to_core(
