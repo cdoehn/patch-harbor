@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 import hashlib
@@ -710,6 +711,25 @@ def _require_no_content_conversion(
             )
 
 
+def _capture_worktree_records(
+    repository: RepositoryPath,
+    entries: Iterable[_UnstagedEntry],
+    object_format: GitObjectFormat,
+) -> tuple[UnstagedRecord, ...]:
+    """Read fresh worktree records from entries selected by either discovery path."""
+    core_file_mode = _core_file_mode(repository)
+    records = tuple(
+        _read_worktree_record(
+            repository,
+            entry,
+            core_file_mode=core_file_mode,
+            object_format=object_format,
+        )
+        for entry in entries
+    )
+    return tuple(record for record in records if record is not None)
+
+
 def _read_unstaged_records_without_filters(
     repository: RepositoryPath,
     object_format: GitObjectFormat,
@@ -730,17 +750,7 @@ def _read_unstaged_records_without_filters(
             raise _unsupported(_UnsupportedState.ENTRY_TYPE)
         entries.append(_UnstagedEntry(entry.path, b"D" if kind is PathKind.MISSING else b"M",
                                       entry.mode, entry.object_name))
-    core_file_mode = _core_file_mode(repository)
-    records = tuple(
-        _read_worktree_record(
-            repository,
-            entry,
-            core_file_mode=core_file_mode,
-            object_format=object_format,
-        )
-        for entry in entries
-    )
-    captured = tuple(record for record in records if record is not None)
+    captured = _capture_worktree_records(repository, entries, object_format)
     _require_no_content_conversion(repository, captured, object_format)
     return captured
 
@@ -760,17 +770,7 @@ def read_unstaged_records(
         ),
         object_format,
     )
-    core_file_mode = _core_file_mode(repository)
-    records = tuple(
-        _read_worktree_record(
-            repository,
-            entry,
-            core_file_mode=core_file_mode,
-            object_format=object_format,
-        )
-        for entry in entries
-    )
-    return tuple(record for record in records if record is not None)
+    return _capture_worktree_records(repository, entries, object_format)
 
 
 def read_untracked_paths(repository: RepositoryPath) -> tuple[bytes, ...]:
