@@ -53,7 +53,7 @@ network and subprocess operations on every platform.
    artifacts. Prefer a normal fast-forward when applicable; verify both heads
    immediately before an authorized update. Never force a branch or tag.
 
-The [2.0.1 release notes](release-2.0.1.md) describe the current source and
+The [2.0.2 release notes](release-2.0.2.md) describe the current source and
 package-version transition. The earlier `patchharbor help installation`
 records its historical preparation; local candidates never replace GitHub
 gates. Each publication or installation requires its own authorization.
