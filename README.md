@@ -20,25 +20,33 @@ an Exchange directory, and the terminal monitor shows observed activity.
 
 Requires CPython **3.10+** and Git for repository operations.
 
-For a **system-wide installation on Linux**, install a current version of pipx
-with your distribution's package manager, then install the published release
-wheel directly from GitHub:
+For a **system-wide installation on Linux**, install pipx with your distribution's
+package manager, then install the published release wheel directly from GitHub.
+The explicit shared paths below also work with older pipx versions that report
+`unrecognized arguments: --global`:
 
 ```sh
-sudo pipx install --global "https://github.com/cdoehn/patch-harbor/releases/download/v2.0.2/patchharbor-2.0.2-py3-none-any.whl"
+sudo env PIPX_HOME=/opt/pipx \
+  PIPX_BIN_DIR=/usr/local/bin \
+  PIPX_MAN_DIR=/usr/local/share/man \
+  pipx install "https://github.com/cdoehn/patch-harbor/releases/download/v2.0.2/patchharbor-2.0.2-py3-none-any.whl"
 ```
 
 This installs both `patchharbor` and `patchharbor-watcher` for all users.
-By default, pipx stores the environment under `/opt/pipx` and exposes the commands
+These settings place the environment under `/opt/pipx` and expose the commands
 in `/usr/local/bin`; see [pipx's global installation guide](https://pipx.pypa.io/stable/how-to/configure-paths.html#install-for-all-users).
 **Installing the package does not start the watcher or create or enable an
 autostart service.** Watcher operation is a separate, explicit step described by
-`patchharbor help watcher`.
+`patchharbor help watcher`. Use the same `PIPX_HOME`, `PIPX_BIN_DIR` and
+`PIPX_MAN_DIR` values for later pipx upgrades or uninstallation.
 
 Alternatively, build and install directly from the released Git tag:
 
 ```sh
-sudo pipx install --global "git+https://github.com/cdoehn/patch-harbor.git@v2.0.2"
+sudo env PIPX_HOME=/opt/pipx \
+  PIPX_BIN_DIR=/usr/local/bin \
+  PIPX_MAN_DIR=/usr/local/share/man \
+  pipx install "git+https://github.com/cdoehn/patch-harbor.git@v2.0.2"
 ```
 
 Replace `@v2.0.2` with `@dev` to install the development branch. The release wheel
