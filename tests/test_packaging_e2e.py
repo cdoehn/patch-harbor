@@ -35,6 +35,8 @@ EXPECTED_RUNTIME_FILES = {
     'patchharbor/cli_guidance.py',
     'patchharbor/cli_help.py',
     'patchharbor/cli_help_layout.py',
+    'patchharbor/cli_help_catalog.py',
+    'patchharbor/cli_help_parser.py',
     "patchharbor/reference_kind.py",
     "patchharbor/bundle_limits.py",
     'patchharbor/application_monitor.py',

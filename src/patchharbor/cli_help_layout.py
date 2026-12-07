@@ -1,7 +1,6 @@
 """Render the actual CLI grammar as a readable, alphabetic command register."""
 from __future__ import annotations
 
-import argparse
 from itertools import groupby
 import os
 import re
@@ -9,6 +8,7 @@ import shutil
 from textwrap import fill
 
 from patchharbor.cli_style import interactive, paint
+from patchharbor.cli_help_catalog import parser_help_document
 from patchharbor.presentation import sanitize_visible_text
 
 
@@ -101,57 +101,32 @@ class HelpLayout:
         return text.encode(encoding, errors='backslashreplace').decode(encoding) if encoding else text
 
 
-def _command_entries(parser):
-    entries = []
-    for action in parser._actions:
-        if not isinstance(action, argparse._SubParsersAction):
-            continue
-        descriptions = {choice.dest: choice.help for choice in action._choices_actions}
-        seen = set()
-        for name, child in action.choices.items():
-            if id(child) in seen:
-                continue
-            seen.add(id(child))
-            description = descriptions.get(name, child.description or '')
-            if description == argparse.SUPPRESS:
-                continue
-            aliases = [alias for alias, candidate in action.choices.items()
-                       if candidate is child and alias != name]
-            label = name + (' (alias: ' + ', '.join(aliases) + ')' if aliases else '')
-            entries.append((name, label, description))
-    return sorted(entries, key=lambda row: row[0].casefold())
-
-
-def render_parser_help(parser: argparse.ArgumentParser, stream=None) -> str:
+def render_parser_help(parser, stream=None) -> str:
     """Render help without invoking commands, reading a repo or changing its parser."""
     layout = HelpLayout(stream)
-    layout.lines.append(layout.tone(parser.prog + ' / help', 'heading'))
+    document = parser_help_document(parser, layout.width)
+    layout.lines.append(layout.tone(document.program + ' / help', 'heading'))
     layout.lines.append(layout.tone(('─' if layout.unicode else '-') * min(88, layout.width), 'rule'))
-    if parser.description:
-        layout.prose(parser.description)
-    formatter = parser.formatter_class(prog=parser.prog, width=layout.width)
-    formatter.add_usage(parser.usage, parser._actions, parser._mutually_exclusive_groups, prefix='')
+    if document.description:
+        layout.prose(document.description)
     layout.heading('Usage')
-    layout.lines.extend(layout.shell(line) for line in formatter.format_help().strip().splitlines())
-    commands = _command_entries(parser)
+    layout.lines.extend(layout.shell(line) for line in document.usage.splitlines())
+    commands = document.commands
     if commands:
         layout.heading('Commands')
-        for letter, rows in groupby(commands, key=lambda row: row[0][0].upper()):
+        for letter, rows in groupby(commands, key=lambda row: row.name[0].upper()):
             layout.lines.append('')
             layout.lines.append(layout.tone(letter, 'heading'))
             entries = list(rows)
-            for index, (_, label, description) in enumerate(entries):
-                layout.entry(label, description, last=index == len(entries) - 1, tree=True)
-    for title, optional in (('Arguments', False), ('Options', True)):
-        actions = [action for action in parser._actions
-                   if not isinstance(action, argparse._SubParsersAction)
-                   and action.help != argparse.SUPPRESS and bool(action.option_strings) == optional]
-        if actions:
+            for index, entry in enumerate(entries):
+                layout.entry(entry.label, entry.description, last=index == len(entries) - 1, tree=True)
+    for title, entries, role in (('Arguments', document.arguments, 'literal'),
+                                 ('Options', document.options, 'option')):
+        if entries:
             layout.heading(title)
-        for action in actions:
-            layout.entry(formatter._format_action_invocation(action), formatter._expand_help(action),
-                         role='option' if optional else 'literal')
-    if parser.epilog:
+        for entry in entries:
+            layout.entry(entry.label, entry.description, role=role)
+    if document.epilog:
         layout.heading('Details and next steps')
-        layout.prose(parser.epilog)
+        layout.prose(document.epilog)
     return layout.finish()
