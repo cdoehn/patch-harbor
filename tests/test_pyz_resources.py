@@ -270,7 +270,7 @@ def test_runtime_failure_still_requires_helper_from_pinned_producer(monkeypatch,
 
 @pytest.mark.parametrize('location', ['present', 'missing', 'docs', 'development', 'templates'])
 def test_source_templates_use_own_development_directory_without_fallback(tmp_path, monkeypatch, location):
-    from patchharbor import chat_instructions, task_pack
+    from patchharbor import chat_instructions, runtime_sources, task_pack
     from patchharbor.errors import FailureReason, PatchHarborError
 
     source = tmp_path / 'producer'
@@ -290,6 +290,10 @@ def test_source_templates_use_own_development_directory_without_fallback(tmp_pat
     monkeypatch.setattr(provider_module, '_pyz_resource_id', None)
     monkeypatch.setattr(task_pack, '__file__', str(package / 'task_pack.py'))
     monkeypatch.setattr(chat_instructions, '__file__', str(package / 'chat_instructions.py'))
+    # Installed-wheel runs also have a prepared recipe in their real package.
+    # Bind resource discovery to the same simulated source as the consumers.
+    monkeypatch.setattr(runtime_sources, '__file__', str(package / 'runtime_sources.py'))
+    assert not provider_module.own_pyz_profile_present()
 
     if location == 'missing':
         template.unlink()

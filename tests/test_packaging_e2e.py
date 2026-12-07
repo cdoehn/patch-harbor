@@ -21,6 +21,7 @@ import pytest
 from patchharbor import __version__
 from tests.platform_support import PROJECT_ROOT, native_script, native_value
 from tests.registration_support import isolated_user_environment
+from tests.runtime_installation_support import seed_pipx_shared_environment
 
 
 pytestmark = pytest.mark.packaging
@@ -263,6 +264,9 @@ def _run(
         text=True,
         timeout=timeout,
         input=input_text,
+        # pipx rejects site-packages writable by another account. Apply a private
+        # creation mask only to this child, preserving native Windows permissions.
+        umask=0o077 if os.name == "posix" else -1,
     )
 
 
@@ -609,23 +613,12 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             "PIPX_DISABLE_SHARED_LIBS_AUTO_UPGRADE": "1",
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "PIP_NO_INDEX": "1",
+            "PIP_CONFIG_FILE": os.devnull,
         }
     )
     shared_environment = pipx_home / "shared"
     environment["PIPX_SHARED_LIBS"] = str(shared_environment)
-    seed_shared_environment = _run(
-        [
-            sys.executable,
-            "-m",
-            "venv",
-            str(shared_environment),
-        ],
-        cwd=tmp_path,
-        environment=environment,
-    )
-    assert seed_shared_environment.returncode == 0, (
-        seed_shared_environment.stdout + seed_shared_environment.stderr
-    )
+    seed_pipx_shared_environment(shared_environment, tmp_path / 'pip-seed', environment)
 
     install = _run(
         [

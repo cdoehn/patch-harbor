@@ -39,6 +39,7 @@ patchharbor-watcher = "patchharbor_watcher.cli:main"
 [project.optional-dependencies]
 dev = [
   "build>=1.2",
+  "pip>=26.2.2",
   "pipx>=1.7",
   "pytest>=8.4",
   "pytest-xdist>=3.8",
