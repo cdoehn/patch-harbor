@@ -27,6 +27,17 @@ def instance(identity):
     return next(iter(api.monitor_live(instance_id=identity)['instances']), None)
 
 
+def delay_process_start(monkeypatch, seconds):
+    from patchharbor import execution
+    create_process_tree = execution.create_process_tree
+
+    def delayed_start(*args, **kwargs):
+        time.sleep(seconds)
+        return create_process_tree(*args, **kwargs)
+
+    monkeypatch.setattr(execution, 'create_process_tree', delayed_start)
+
+
 def test_watcher_instances_have_independent_files_and_shutdown(tmp_path, monkeypatch):
     registered(tmp_path, monkeypatch)
 
@@ -63,13 +74,8 @@ def test_watcher_instances_have_independent_files_and_shutdown(tmp_path, monkeyp
 @pytest.mark.parametrize('startup_delay', [0, 8.5], ids=['native-start', 'delayed-start'])
 def test_actual_execute_publishes_effective_timeout_output_and_result(tmp_path, monkeypatch, startup_delay):
     if startup_delay:
-        from patchharbor import execution
-        create_process_tree = execution.create_process_tree
-        def delayed_start(*args, **kwargs):
-            # Reproduce startup taking longer than the old observation deadline.
-            time.sleep(startup_delay)
-            return create_process_tree(*args, **kwargs)
-        monkeypatch.setattr(execution, 'create_process_tree', delayed_start)
+        # Reproduce startup taking longer than the old observation deadline.
+        delay_process_start(monkeypatch, startup_delay)
     (root, context), = registered(tmp_path, monkeypatch)
     path = tmp_path / 'exchange' / 'live.zip'
     ready, release = tmp_path / 'entrypoint-ready', tmp_path / 'entrypoint-release'
@@ -213,7 +219,11 @@ def test_malformed_live_source_is_isolated_from_valid_peer(tmp_path, monkeypatch
         publication.close()
 
 
-def test_concurrent_real_applies_keep_run_and_repository_identity(tmp_path, monkeypatch):
+@pytest.mark.parametrize('startup_delay', [0, 16], ids=['native-start', 'delayed-start'])
+def test_concurrent_real_applies_keep_run_and_repository_identity(tmp_path, monkeypatch, startup_delay):
+    if startup_delay:
+        # Startup alone exceeds the former 15-second Future.result budget.
+        delay_process_start(monkeypatch, startup_delay)
     entries = registered(tmp_path, monkeypatch, ('one', 'two'))
     paths = []
     for root, context in entries:
@@ -223,7 +233,9 @@ def test_concurrent_real_applies_keep_run_and_repository_identity(tmp_path, monk
         paths.append(path)
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(api.execute, p) for p in paths]
-        reports = [future.result(timeout=15) for future in futures]
+        # Completion includes preflight, interpreter startup and Result creation.
+        # Identity correctness does not impose a performance budget on that work.
+        reports = [future.result() for future in futures]
     # Existing Core locks may reject one concurrent admission; observation must
     # preserve both actual outcomes and never merge their identities.
     assert any(r.success for r in reports)
