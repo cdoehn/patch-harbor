@@ -1,6 +1,10 @@
 """Help must preserve the executable grammar and remain a read-only operation."""
 import argparse
+import io
 
+import pytest
+
+from patchharbor.cli import main
 from patchharbor.cli_parser import _build_parser
 
 
@@ -25,3 +29,75 @@ def test_nested_help_keeps_all_options_but_hides_internal_execute_mode():
     configure = commands.choices['configure'].format_help()
     assert all(value in configure for value in ('archive-dir', 'bundle-suffix', 'exchange-directory', 'show'))
     assert '\x1b' not in configure
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def help_output(arguments, stream):
+    with pytest.raises(SystemExit) as exited:
+        main(arguments, stdout=stream, stderr=io.StringIO())
+    assert exited.value.code == 0
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize('arguments', [
+    ['--help'], ['configure', '--help'], ['configure', 'archive-dir', '--help'],
+    ['watcher', 'poll', '--help'], ['apply', '--help'],
+])
+def test_help_uses_injected_output_without_observing_repository(monkeypatch, arguments):
+    import patchharbor.cli as cli
+    def forbidden(*args, **kwargs):
+        pytest.fail('Help must not observe or execute repository operations')
+    monkeypatch.setattr(cli.api, 'repositories', forbidden)
+    monkeypatch.setattr(cli.api, 'execute', forbidden)
+    monkeypatch.delenv('NO_COLOR', raising=False)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    text = help_output(arguments, Terminal())
+    assert '\x1b[' in text
+    assert 'Usage' in text and 'Options' in text
+
+
+@pytest.mark.parametrize('arguments', [
+    ['--plain', '--help'], ['--help', '--plain'],
+    ['--no-color', 'configure', '--help'], ['configure', '--help', '--no-color'],
+])
+def test_help_honors_output_flags_even_after_help(monkeypatch, arguments):
+    monkeypatch.delenv('NO_COLOR', raising=False)
+    text = help_output(arguments, Terminal())
+    assert '\x1b' not in text
+    if '--plain' in arguments:
+        assert text.isascii()
+
+
+@pytest.mark.parametrize('environment', [{'NO_COLOR': ''}, {'TERM': 'dumb'}])
+def test_help_honors_colorless_terminal_environments(monkeypatch, environment):
+    for key, value in environment.items():
+        monkeypatch.setenv(key, value)
+    assert '\x1b' not in help_output(['--help'], Terminal())
+
+
+def test_redirected_help_is_plain_and_ascii_terminal_has_safe_branches(monkeypatch):
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    class AsciiTerminal(Terminal):
+        encoding = 'ascii'
+    assert '\x1b' not in help_output(['--help'], io.StringIO())
+    help_output(['--help'], AsciiTerminal()).encode('ascii')
+
+
+def test_usage_error_is_kept_on_supplied_stderr():
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with pytest.raises(SystemExit) as exited:
+        main(['--unknown-option'], stdout=stdout, stderr=stderr)
+    assert exited.value.code == 2
+    assert not stdout.getvalue()
+    assert 'error:' in stderr.getvalue() and 'usage:' in stderr.getvalue()
+
+
+def test_narrow_help_wraps_description_without_losing_public_flags(monkeypatch):
+    monkeypatch.setenv('COLUMNS', '44')
+    text = help_output(['watcher', 'poll', '--help'], io.StringIO())
+    assert '--poll-interval' in text and '--interval' in text and 'SECONDS' in text
+    assert all(len(line) <= 42 for line in text.splitlines())

@@ -59,6 +59,7 @@ def _main(
         _configure_utf8_standard_stream(actual_stderr, errors="replace")
 
     parser = _build_parser()
+    parser.bind_output(actual_stdout, actual_stderr)
     args = parser.parse_args(argv)
     if args.command == 'help':
         from patchharbor.cli_help import help_topic

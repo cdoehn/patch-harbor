@@ -14,6 +14,14 @@ from patchharbor.api import DEFAULT_TIMEOUT_SECONDS
 class _ExactArgumentParser(argparse.ArgumentParser):
     """Disable argparse option abbreviations for the public CLI contract."""
 
+    def bind_output(self, stdout, stderr):
+        """Use the caller's streams for help, version output and usage errors."""
+        self._help_stdout, self._help_stderr = stdout, stderr
+        for action in self._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for child in dict.fromkeys(action.choices.values()):
+                    child.bind_output(stdout, stderr)
+
     def format_help(self):
         from patchharbor.cli_help_layout import render_parser_help
         return render_parser_help(self)
@@ -21,13 +29,17 @@ class _ExactArgumentParser(argparse.ArgumentParser):
     def print_help(self, file=None):
         import sys
         from patchharbor.cli_help_layout import render_parser_help
-        stream = sys.stdout if file is None else file
+        stream = getattr(self, '_help_stdout', sys.stdout) if file is None else file
         stream.write(render_parser_help(self, stream))
 
     def _print_message(self, message, file=None):
         import sys
         from patchharbor.cli_style import render_help
         stream = sys.stderr if file is None else file
+        if stream is sys.stderr:
+            stream = getattr(self, '_help_stderr', stream)
+        elif stream is sys.stdout:
+            stream = getattr(self, '_help_stdout', stream)
         if message:
             super()._print_message(render_help(message, stream), stream)
 

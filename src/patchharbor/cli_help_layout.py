@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from itertools import groupby
+import os
 import re
 import shutil
 from textwrap import fill
@@ -16,19 +17,39 @@ _SHELL_TOKEN = re.compile(
 )
 
 
+def _terminal_columns(stream):
+    try:
+        return os.get_terminal_size(stream.fileno()).columns
+    except (AttributeError, OSError, TypeError, ValueError):
+        return shutil.get_terminal_size((80, 24)).columns
+
+
+def _unicode_supported(stream):
+    if not interactive(stream) or os.environ.get('TERM') == 'dumb':
+        return False
+    try:
+        '─├└│'.encode(getattr(stream, 'encoding', None) or 'utf-8')
+    except (LookupError, UnicodeEncodeError):
+        return False
+    return True
+
+
 class HelpLayout:
     """Lay out uncolored text first, then decorate its semantic roles."""
 
     def __init__(self, stream=None):
         self.stream = stream
-        self.width = max(24, min(100, shutil.get_terminal_size((80, 24)).columns - 2))
-        self.unicode = interactive(stream)
+        self.width = max(24, min(100, _terminal_columns(stream) - 2))
+        self.unicode = _unicode_supported(stream)
         self.lines: list[str] = []
 
     def tone(self, text: str, role: str) -> str:
+        if os.environ.get('TERM') == 'dumb':
+            return sanitize_visible_text(text)
         return paint(text, self.stream, 'help_' + role)
 
     def shell(self, text: str) -> str:
+        text = sanitize_visible_text(text)
         parts, start = [], 0
         for token in _SHELL_TOKEN.finditer(text):
             parts.append(text[start:token.start()])
@@ -65,13 +86,19 @@ class HelpLayout:
               tree: bool = False, role: str = 'command') -> None:
         branch = ('└─ ' if last else '├─ ') if self.unicode else ('`- ' if last else '+- ')
         lead = branch if tree else ''
-        self.lines.append(self.tone(lead, 'rule') + self.tone(label, role))
+        label = fill(sanitize_visible_text(label), width=self.width - len(lead),
+                     break_long_words=False, break_on_hyphens=False)
+        for index, line in enumerate(label.splitlines()):
+            self.lines.append(self.tone(lead if index == 0 else ' ' * len(lead), 'rule')
+                              + self.tone(line, role))
         if description:
             continuation = ('   ' if last else ('│  ' if self.unicode else '|  ')) if tree else ''
             self.paragraph(description, prefix=continuation + '  ')
 
     def finish(self) -> str:
-        return '\n'.join(self.lines).strip() + '\n'
+        text = '\n'.join(self.lines).strip() + '\n'
+        encoding = getattr(self.stream, 'encoding', None)
+        return text.encode(encoding, errors='backslashreplace').decode(encoding) if encoding else text
 
 
 def _command_entries(parser):
