@@ -18,6 +18,13 @@ class HumanStyle:
 _STYLE = ContextVar('patchharbor_cli_style', default=HumanStyle())
 COLORS = {'heading': '\x1b[1;36m', 'success': '\x1b[32m', 'error': '\x1b[31m',
           'next': '\x1b[35m', 'detail': '\x1b[90m'}
+COLORS.update({
+    'help_heading': '\x1b[1;38;2;255;204;136m',
+    'help_command': '\x1b[1;38;2;244;183;206m',
+    'help_option': '\x1b[1;38;2;195;203;255m',
+    'help_literal': '\x1b[38;2;165;229;224m',
+    'help_rule': '\x1b[38;2;168;132;155m',
+})
 
 
 @contextmanager
