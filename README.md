@@ -29,7 +29,7 @@ The explicit shared paths below also work with older pipx versions that report
 sudo env PIPX_HOME=/opt/pipx \
   PIPX_BIN_DIR=/usr/local/bin \
   PIPX_MAN_DIR=/usr/local/share/man \
-  pipx install "https://github.com/cdoehn/patchharbor/releases/download/v2.0.3/patchharbor-2.0.3-py3-none-any.whl"
+  pipx install "https://github.com/cdoehn/patchharbor/releases/download/v2.0.4/patchharbor-2.0.4-py3-none-any.whl"
 ```
 
 This installs both `patchharbor` and `patchharbor-watcher` for all users.
@@ -46,10 +46,10 @@ Alternatively, build and install directly from the released Git tag:
 sudo env PIPX_HOME=/opt/pipx \
   PIPX_BIN_DIR=/usr/local/bin \
   PIPX_MAN_DIR=/usr/local/share/man \
-  pipx install "git+https://github.com/cdoehn/patchharbor.git@v2.0.3"
+  pipx install "git+https://github.com/cdoehn/patchharbor.git@v2.0.4"
 ```
 
-Replace `@v2.0.3` with `@dev` to install the development branch. The release wheel
+Replace `@v2.0.4` with `@dev` to install the development branch. The release wheel
 is the recommended route for the artifact published and checked by release CI.
 The standalone Core-PYZ in [GitHub Releases](https://github.com/cdoehn/patchharbor/releases)
 contains Core only; the full package above includes the watcher.

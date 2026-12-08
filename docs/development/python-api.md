@@ -2,7 +2,7 @@
 
 Use `from patchharbor import api`. This is the only supported public Python
 namespace; implementation modules remain internal. This document describes
-PatchHarbor 2.0.3 and its Task/Execute/Result API. There is no Python API
+PatchHarbor 2.0.4 and its Task/Execute/Result API. There is no Python API
 backwards-compatibility requirement. The independent `ScriptBundle` runner
 remains available through the deprecated `api.run_scripts` operation.
 State, Task and Result Bundles require the exact product version and current

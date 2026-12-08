@@ -1,4 +1,5 @@
 """Actual local failures preserve history and never become successful measurements."""
+from contextlib import closing
 import os
 import signal
 import sqlite3
@@ -22,12 +23,12 @@ def seeded(path):
 def test_unknown_schema_and_locked_database_keep_previous_history(tmp_path):
     path = tmp_path / 'history.sqlite3'
     seeded(path)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('PRAGMA user_version=999')
     before = path.read_bytes()
     result, _ = profile_cli('report', '--database', path)
     assert result.returncode != 0 and path.read_bytes() == before
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('PRAGMA user_version=1')
         connection.execute('BEGIN IMMEDIATE')
         test = tmp_path / 'test_unused.py'

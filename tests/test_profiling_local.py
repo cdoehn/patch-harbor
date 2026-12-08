@@ -1,4 +1,5 @@
 """Local persistence and phase data; no benchmark thresholds or remote actions."""
+from contextlib import closing
 import json
 import sqlite3
 
@@ -60,7 +61,7 @@ def test_explicit_selection_and_read_only_missing_database(tmp_path):
 
 def test_foreign_database_is_not_replaced(tmp_path):
     path = tmp_path / 'foreign.sqlite3'
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('CREATE TABLE important(value TEXT)')
         connection.execute("INSERT INTO important VALUES('preserve')")
     before = path.read_bytes()

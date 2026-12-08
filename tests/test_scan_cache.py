@@ -1,4 +1,5 @@
 """SQLite reuse preserves full content reads, native admission and replay evidence."""
+from contextlib import closing
 from hashlib import sha256
 import json
 import os
@@ -106,7 +107,7 @@ def test_cache_failure_falls_back_without_resetting_replay(world, monkeypatch, f
     elif fault == 'sqlite_absent':
         monkeypatch.setattr(scan_cache, 'sqlite3', None)
     else:
-        with sqlite3.connect(cache.path) as connection:
+        with closing(sqlite3.connect(cache.path)) as connection, connection:
             if fault == 'future_schema':
                 connection.execute('PRAGMA user_version=999')
             else:
