@@ -134,6 +134,8 @@ def render_parser_help(parser, stream=None) -> str:
             entries = list(rows)
             for index, entry in enumerate(entries):
                 layout.entry(entry.label, entry.description, last=index == len(entries) - 1, tree=True)
+        layout.lines.append('')
+        layout.paragraph('Next: ' + document.program + ' COMMAND --help for a command or subgroup.')
     for title, entries, role in (('Arguments', document.arguments, 'literal'),
                                  ('Options', document.options, 'option')):
         if entries:

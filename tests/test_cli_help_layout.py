@@ -133,3 +133,64 @@ def test_standalone_watcher_help_never_installs_or_runs_watcher(monkeypatch, arg
     assert exited.value.code == 0
     assert 'patchharbor-watcher' in stream.getvalue() and 'Usage' in stream.getvalue()
     assert '--plain' in stream.getvalue() and '--no-color' in stream.getvalue()
+
+
+def command_routes(parser, route=()):
+    yield route, parser
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, child in action.choices.items():
+                yield from command_routes(child, (*route, name))
+
+
+def test_every_public_command_and_alias_is_reachable_without_running_it(monkeypatch):
+    monkeypatch.setenv('COLUMNS', '120')
+    for route, parser in command_routes(_build_parser()):
+        text = help_output([*route, '--help'], io.StringIO())
+        for action in parser._actions:
+            if action.help == argparse.SUPPRESS:
+                assert all(flag not in text for flag in action.option_strings)
+                continue
+            if isinstance(action, argparse._SubParsersAction):
+                assert 'Next: ' + parser.prog + ' COMMAND --help' in text
+                for child in action.choices:
+                    assert child in text
+            else:
+                for flag in action.option_strings:
+                    assert flag in text, (route, flag)
+
+
+def test_declared_constraints_choices_and_repeatability_survive_custom_formatting():
+    from patchharbor.cli_help_parser import HelpArgumentParser
+    parser = HelpArgumentParser(prog='sample')
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--left', action='store_true', help='Choose the left input.')
+    selection.add_argument('--right', action='store_true', help='Choose the right input.')
+    parser.add_argument('--item', action='append', required=True, help='Add one item.')
+    parser.add_argument('--format', choices=['pretty', 'json'], default='pretty')
+    parser.add_argument('--internal', help=argparse.SUPPRESS)
+    text = parser.format_help()
+    assert '--left | --right' in text
+    assert 'Repeatable.' in text and 'Required.' in text
+    assert '{pretty,json}' in text and 'Default: pretty.' in text
+    assert '--internal' not in text
+
+
+def test_suppressed_commands_and_terminal_escape_sequences_do_not_leak():
+    from patchharbor.cli_help_parser import HelpArgumentParser
+    parser = HelpArgumentParser(prog='sample\x1b[2J', description='Visible\x1b[0m description')
+    children = parser.add_subparsers(metavar='COMMAND')
+    children.add_parser('hidden', help=argparse.SUPPRESS)
+    children.add_parser('visible', aliases=['alias'], help='Visible command')
+    text = parser.format_help()
+    assert '\x1b' not in text
+    assert 'hidden' not in text
+    assert 'visible (alias: alias)' in text
+
+
+def test_help_output_policy_does_not_leak_to_the_next_request(monkeypatch):
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    monkeypatch.delenv('NO_COLOR', raising=False)
+    assert '\x1b' not in help_output(['--plain', '--help'], Terminal())
+    assert '\x1b[' in help_output(['--help'], Terminal())
+    assert '\x1b' not in help_output(['--help'], io.StringIO())
