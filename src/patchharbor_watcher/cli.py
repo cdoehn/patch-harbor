@@ -9,6 +9,8 @@ import sys
 from typing import TextIO
 
 import patchharbor.api as api
+from patchharbor.cli_help_parser import HelpArgumentParser
+from patchharbor.cli_style import human_style
 from patchharbor_watcher.execute_boundary import delegate_to_automatic_execute
 from patchharbor_watcher.lifecycle import (
     WatcherStopController,
@@ -37,7 +39,7 @@ def _install_systemd_user_unit() -> Path:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = HelpArgumentParser(
         prog="patchharbor-watcher",
         allow_abbrev=False,
         description=(
@@ -76,19 +78,20 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(
+def _main(
     argv: Sequence[str] | None = None,
     *,
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
 ) -> int:
     """Install or run the global trigger for repository-local Exchange settings."""
+    actual_stdout = sys.stdout if stdout is None else stdout
+    actual_stderr = sys.stderr if stderr is None else stderr
     parser = _build_parser()
+    parser.bind_output(actual_stdout, actual_stderr)
     arguments = parser.parse_args(argv)
     if arguments.mode == 'poll' and arguments.install_systemd_user_unit:
         parser.error('poll runs in the foreground; the systemd installer creates the event-mode unit')
-    actual_stdout = sys.stdout if stdout is None else stdout
-    actual_stderr = sys.stderr if stderr is None else stderr
     stop_controller = WatcherStopController()
 
     try:
@@ -120,6 +123,14 @@ def main(
         print(f"patchharbor-watcher: {exc}", file=actual_stderr)
         return 1
     return 130 if stop_controller.was_interrupted() else 0
+
+
+def main(argv: Sequence[str] | None = None, *, stdout: TextIO | None = None,
+         stderr: TextIO | None = None) -> int:
+    """Apply one output policy to watcher root help, poll help and parsing."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    with human_style(arguments):
+        return _main(arguments, stdout=stdout, stderr=stderr)
 
 
 if __name__ == "__main__":

@@ -63,8 +63,8 @@ def _main(
     args = parser.parse_args(argv)
     if args.command == 'help':
         from patchharbor.cli_help import help_topic
-        from patchharbor.cli_style import render_help
-        print(render_help(help_topic(args.topic), actual_stdout), end='', file=actual_stdout)
+        from patchharbor.cli_help_layout import render_manual_help
+        print(render_manual_help(args.topic, help_topic(args.topic), actual_stdout), end='', file=actual_stdout)
         return 0
     if args.command == "apply":
         print("patchharbor apply is deprecated; use patchharbor execute.", file=actual_stderr)

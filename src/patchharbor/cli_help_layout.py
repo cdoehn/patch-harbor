@@ -82,6 +82,20 @@ class HelpLayout:
             else:
                 self.paragraph(paragraph)
 
+    def manual(self, text: str) -> None:
+        """Retain the installed manual's sections, code lines and indentation."""
+        paragraph = []
+        for line in text.splitlines():
+            if line and not line[0].isspace() and line.isupper():
+                if paragraph:
+                    self.prose('\n'.join(paragraph))
+                    paragraph = []
+                self.heading(line.title())
+            else:
+                paragraph.append(line)
+        if paragraph:
+            self.prose('\n'.join(paragraph))
+
     def entry(self, label: str, description: str, *, last: bool = True,
               tree: bool = False, role: str = 'command') -> None:
         branch = ('└─ ' if last else '├─ ') if self.unicode else ('`- ' if last else '+- ')
@@ -128,5 +142,14 @@ def render_parser_help(parser, stream=None) -> str:
             layout.entry(entry.label, entry.description, role=role)
     if document.epilog:
         layout.heading('Details and next steps')
-        layout.prose(document.epilog)
+        layout.manual(document.epilog)
+    return layout.finish()
+
+
+def render_manual_help(topic: str, text: str, stream=None) -> str:
+    """Use the same semantic layout for the installed English operator topics."""
+    layout = HelpLayout(stream)
+    layout.lines.append(layout.tone('patchharbor help ' + topic + ' / help', 'heading'))
+    layout.lines.append(layout.tone(('─' if layout.unicode else '-') * min(88, layout.width), 'rule'))
+    layout.manual(text)
     return layout.finish()

@@ -24,6 +24,11 @@ ENTRYPOINT_MODULES = {
     "patchharbor_watcher",
     "patchharbor_watcher.worker",
 }
+WATCHER_CONSOLE_PRESENTATION_IMPORTS = {
+    'patchharbor.cli_help',
+    'patchharbor.cli_help_parser',
+    'patchharbor.cli_style',
+}
 FORBIDDEN_SCOPE_MODULE_PARTS = {
     "clipboard",
     "common",
@@ -332,9 +337,9 @@ def test_watcher_uses_public_api_with_an_isolated_worker_boundary() -> None:
             assert watcher <= ({'patchharbor_watcher.cli'} if module == 'patchharbor.cli_watcher' else set()), module
         else:
             core = {name for name in dependencies if name == "patchharbor" or name.startswith("patchharbor.")}
-            # Only the console adapter shares passive installed operator text.
-            # Watcher services/worker still use only the public Core boundaries.
-            display_only = {'patchharbor.cli_help'} if module == 'patchharbor_watcher.cli' else set()
+            # Only the console adapter shares passive help text, its parser and
+            # output policy. Services/worker retain the public Core boundaries.
+            display_only = WATCHER_CONSOLE_PRESENTATION_IMPORTS if module == 'patchharbor_watcher.cli' else set()
             assert core <= allowed | display_only, module
             if module == "patchharbor_watcher.execute_boundary":
                 # Transport decodes public immutable facts; it cannot invoke Core work.
@@ -347,6 +352,28 @@ def test_watcher_uses_public_api_with_an_isolated_worker_boundary() -> None:
                 assert "subprocess" not in _import_roots(_runtime_modules()[module]), module
     assert "patchharbor.api" in graph["patchharbor_watcher.worker"]
     assert graph["patchharbor_watcher.worker"] <= {"patchharbor.api", "patchharbor_watcher.protocol"}
+
+
+def test_shared_watcher_help_dependencies_cannot_reach_core_operations() -> None:
+    graph = _dependency_graph()
+    # This is the complete permitted project dependency closure, including the
+    # immutable event/script data used by terminal presentation. Even an indirect
+    # API, repository, Git, execution, watcher or transport dependency fails here.
+    allowed = WATCHER_CONSOLE_PRESENTATION_IMPORTS | {
+        'patchharbor.cli_help_catalog', 'patchharbor.cli_help_layout',
+        'patchharbor.presentation', 'patchharbor.identifier_presentation',
+        'patchharbor.errors', 'patchharbor.models', 'patchharbor.parser',
+        'patchharbor.progress', 'patchharbor.watch_contract',
+    }
+    pending = list(WATCHER_CONSOLE_PRESENTATION_IMPORTS)
+    visited = set()
+    while pending:
+        module = pending.pop()
+        if module in visited:
+            continue
+        assert module in allowed, module
+        visited.add(module)
+        pending.extend(graph[module] - visited)
 
 
 def test_runtime_imports_only_standard_library_and_project_packages() -> None:
