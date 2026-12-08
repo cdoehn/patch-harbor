@@ -10,6 +10,7 @@ engineering contracts and records, not another operator CLI reference.
 - [Protocol and reference format](protocol-2.md)
 - [Python API and integration examples](python-api.md)
 - [Standalone handoff resources](chat-handoff.md)
+- [CLI help presentation boundary](help-presentation.md)
 - [Core-PYZ artifact](runtime-artifact.md) and [bootstrap boundary](runtime-bootstrap.md)
 - [Bundle resource boundaries](bundle-size-limits.md)
 - [SQLite scan classification cache](scan-cache.md)

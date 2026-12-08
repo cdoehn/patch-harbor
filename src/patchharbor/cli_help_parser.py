@@ -5,7 +5,7 @@ import argparse
 import sys
 
 from patchharbor.cli_help_layout import render_parser_help
-from patchharbor.cli_style import render_help
+from patchharbor.cli_style import paint
 
 
 class HelpArgumentParser(argparse.ArgumentParser):
@@ -33,7 +33,8 @@ class HelpArgumentParser(argparse.ArgumentParser):
         elif stream is sys.stdout:
             stream = getattr(self, '_help_stdout', stream)
         if message:
-            super()._print_message(render_help(message, stream), stream)
+            role = 'error' if stream is getattr(self, '_help_stderr', sys.stderr) else 'heading'
+            super()._print_message(paint(message, stream, role), stream)
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault('allow_abbrev', False)

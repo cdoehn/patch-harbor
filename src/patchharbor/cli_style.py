@@ -48,7 +48,8 @@ def interactive(stream) -> bool:
 
 def paint(text: str, stream, role='detail') -> str:
     text = sanitize_visible_text(text)
-    if interactive(stream) and not _STYLE.get().no_color and 'NO_COLOR' not in os.environ:
+    if (interactive(stream) and not _STYLE.get().no_color and 'NO_COLOR' not in os.environ
+            and os.environ.get('TERM') != 'dumb'):
         return COLORS[role] + text + '\x1b[0m'
     return text
 
@@ -61,16 +62,3 @@ def summary_heading(text: str, stream, *, success=True) -> None:
         if encoding:
             value = value.encode(encoding, errors='backslashreplace').decode(encoding)
         print('\n' + value, file=stream)
-
-
-def render_help(text: str, stream) -> str:
-    if not interactive(stream):
-        return text
-    lines = []
-    for line in text.splitlines(keepends=True):
-        stripped = line.strip()
-        role = 'heading' if stripped.startswith('usage:') or stripped.endswith(':') or stripped.isupper() else 'detail'
-        if stripped.startswith(('patchharbor ', 'python ', 'systemctl ', 'journalctl ')):
-            role = 'next'
-        lines.append(paint(line, stream, role))
-    return ''.join(lines)

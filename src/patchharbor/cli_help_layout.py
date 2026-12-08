@@ -59,6 +59,11 @@ class HelpLayout:
         parts.append(text[start:])
         return ''.join(parts)
 
+    def title(self, program: str) -> None:
+        self.lines.append(self.tone(program + ' / help', 'heading'))
+        rule = ('─' if self.unicode else '-') * min(88, self.width)
+        self.lines.append(self.tone(rule, 'rule'))
+
     def heading(self, title: str) -> None:
         self.lines.append('')
         rule = ('─' if self.unicode else '-') * max(0, min(42, self.width - len(title) - 2))
@@ -115,27 +120,30 @@ class HelpLayout:
         return text.encode(encoding, errors='backslashreplace').decode(encoding) if encoding else text
 
 
+def _render_commands(layout, document):
+    if not document.commands:
+        return
+    layout.heading('Commands')
+    for letter, rows in groupby(document.commands, key=lambda row: row.name[0].upper()):
+        layout.lines.append('')
+        layout.lines.append(layout.tone(letter, 'heading'))
+        entries = list(rows)
+        for index, entry in enumerate(entries):
+            layout.entry(entry.label, entry.description, last=index == len(entries) - 1, tree=True)
+    layout.lines.append('')
+    layout.paragraph('Next: ' + document.program + ' COMMAND --help for a command or subgroup.')
+
+
 def render_parser_help(parser, stream=None) -> str:
     """Render help without invoking commands, reading a repo or changing its parser."""
     layout = HelpLayout(stream)
     document = parser_help_document(parser, layout.width)
-    layout.lines.append(layout.tone(document.program + ' / help', 'heading'))
-    layout.lines.append(layout.tone(('─' if layout.unicode else '-') * min(88, layout.width), 'rule'))
+    layout.title(document.program)
     if document.description:
         layout.prose(document.description)
     layout.heading('Usage')
     layout.lines.extend(layout.shell(line) for line in document.usage.splitlines())
-    commands = document.commands
-    if commands:
-        layout.heading('Commands')
-        for letter, rows in groupby(commands, key=lambda row: row.name[0].upper()):
-            layout.lines.append('')
-            layout.lines.append(layout.tone(letter, 'heading'))
-            entries = list(rows)
-            for index, entry in enumerate(entries):
-                layout.entry(entry.label, entry.description, last=index == len(entries) - 1, tree=True)
-        layout.lines.append('')
-        layout.paragraph('Next: ' + document.program + ' COMMAND --help for a command or subgroup.')
+    _render_commands(layout, document)
     for title, entries, role in (('Arguments', document.arguments, 'literal'),
                                  ('Options', document.options, 'option')):
         if entries:
@@ -151,7 +159,6 @@ def render_parser_help(parser, stream=None) -> str:
 def render_manual_help(topic: str, text: str, stream=None) -> str:
     """Use the same semantic layout for the installed English operator topics."""
     layout = HelpLayout(stream)
-    layout.lines.append(layout.tone('patchharbor help ' + topic + ' / help', 'heading'))
-    layout.lines.append(layout.tone(('─' if layout.unicode else '-') * min(88, layout.width), 'rule'))
+    layout.title('patchharbor help ' + topic)
     layout.manual(text)
     return layout.finish()
