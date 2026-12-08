@@ -8,7 +8,7 @@ Dateiserver macht daraus keinen nativen Windows-Prozess.
 
 ## Anlass und Einordnung
 
-[Issue 1](https://github.com/cdoehn/patch-harbor/issues/1) meldet unter 1.2.1
+[Issue 1](https://github.com/cdoehn/patchharbor/issues/1) meldet unter 1.2.1
 `FileChangedDuringRead` beim ersten Vergleich zwischen Pfad und geöffnetem Handle
 der gerade geschriebenen temporären Result-ZIP. Der bestehende Fallback ist
 aktiv; an dieser Stelle muss Größe oder Änderungszeit abweichen. Eine verzögerte

@@ -22,8 +22,8 @@ Geprüfte Planungsbasis ist das veröffentlichte **1.9.1** auf
 
 - `main`, `dev` und `v1.9.1` waren beim Releaseabschluss auf diesem Commit.
 - Tatsächlicher Apply 087: 3.727 bestandene Tests, 16 Skips, vier Worker.
-- Alle 13 Abnahmelanes in [CI 42979436142](https://github.com/cdoehn/patch-harbor/actions/runs/42979436142)
-  erfolgreich; [Release 1.9.1](https://github.com/cdoehn/patch-harbor/releases/tag/v1.9.1)
+- Alle 13 Abnahmelanes in [CI 42979436142](https://github.com/cdoehn/patchharbor/actions/runs/42979436142)
+  erfolgreich; [Release 1.9.1](https://github.com/cdoehn/patchharbor/releases/tag/v1.9.1)
   mit fünf heruntergeladenen und geprüften Artefakten veröffentlicht.
 - Der alte Development-Hauptcheckout enthält fremde/uncommittete Arbeit. Er
   wird weder zurückgesetzt noch als aktueller 1.9.1-Quellstand ausgegeben.

@@ -17,7 +17,7 @@ und modusgenau mit dem isolierten Development-Worktree verglichen.
 
 ## CI-Befund und Korrektur
 
-Der [manuelle Lauf 42760853300](https://github.com/cdoehn/patch-harbor/actions/runs/42760853300)
+Der [manuelle Lauf 42760853300](https://github.com/cdoehn/patchharbor/actions/runs/42760853300)
 auf dem Ausgangscommit enthält elf erfolgreiche und zwei fehlgeschlagene
 Acceptance-Jobs. Alle Windows-Jobs bestehen einschließlich der Korrektur 080.
 Ubuntu 24.04 mit Python 3.10 scheitert im Test

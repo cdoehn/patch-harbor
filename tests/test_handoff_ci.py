@@ -92,7 +92,7 @@ def reports(name, expected):
 def github(tmp_path, monkeypatch):
     observed = dict(id=100, head_sha=COMMIT, head_branch='dev', event='workflow_dispatch',
                     workflow_id=77, run_attempt=1, status='completed', conclusion='success',
-                    html_url='https://github.com/cdoehn/patch-harbor/actions/runs/100')
+                    html_url='https://github.com/cdoehn/patchharbor/actions/runs/100')
     jobs = [dict(id=i+1, name=name, status='completed', conclusion='success', head_sha=COMMIT)
             for i, name in enumerate(sorted(ci.JOBS))]
     artifacts = [dict(id=i+1, name=name, expired=False) for i, name in enumerate(ci.ARTIFACTS)]

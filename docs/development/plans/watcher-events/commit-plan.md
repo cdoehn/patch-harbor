@@ -83,7 +83,7 @@ hebt die durch Git und Ausführungslog bestätigten Teilfortschritte nicht auf.
 Format-1-Fallback ohne eingebettetes Wheel; der vorherige Dry-Run bestätigt
 keinen Apply.
 
-[CI-Run 37373497123](https://github.com/cdoehn/patch-harbor/actions/runs/37373497123)
+[CI-Run 37373497123](https://github.com/cdoehn/patchharbor/actions/runs/37373497123)
 ist an den vollständigen Endcommit gebunden und wurde genau einmal gestartet.
 Vier Jobs waren erfolgreich, der Windows-2025-Core-Lauf schlug fehl, der
 Docker-Job für Ubuntu 24.04 wurde abgebrochen. Windows-E2E, Plattform- und
@@ -121,7 +121,7 @@ Dieses Result bindet Bundle 021 vollständig:
 | `state_fingerprint` | `7c9d2a24e397e0e5` |
 | `fingerprint_algorithm` | `patchharbor-state-v1` |
 
-Der anschließend vom Nutzer gestartete [CI-Lauf 37426591455](https://github.com/cdoehn/patch-harbor/actions/runs/37426591455)
+Der anschließend vom Nutzer gestartete [CI-Lauf 37426591455](https://github.com/cdoehn/patchharbor/actions/runs/37426591455)
 prüft denselben vollständigen Commit. Der vorherige Testsetup-Fehler ist behoben;
 Windows-Core besteht mit 1.623 Tests / 83 Skips. Windows-E2E meldet drei Fehler,
 513 bestandene Tests und 35 Skips. Alle drei Fehler betreffen einen beim Stoppen
@@ -164,7 +164,7 @@ Die vollständige Bindung für Bundle 022 lautet:
 | `state_fingerprint` | `7c9d2a24e397e0e5` |
 | `fingerprint_algorithm` | `patchharbor-state-v1` |
 
-Der manuelle [CI-Lauf 37440941932](https://github.com/cdoehn/patch-harbor/actions/runs/37440941932)
+Der manuelle [CI-Lauf 37440941932](https://github.com/cdoehn/patchharbor/actions/runs/37440941932)
 ist an denselben Commit gebunden. Windows-Core besteht mit 1.629 Tests / 83 Skips,
 Windows-E2E mit 516 Tests / 35 Skips. Die drei früheren E2E-Fehler sind behoben.
 In der folgenden Plattformgruppe bestehen 27 Tests / 8 Skips; ein Test scheitert
@@ -195,7 +195,7 @@ Commit `44cc77a42b492fc1f31267db5139253ef7545b9f`, ein normaler Push auf `dev`,
 saubere Arbeitskopie; jeweils 2.386 bestanden / 7 übersprungen in vollständiger
 serieller und anschließend paralleler Suite. Alle 282 Base-Dateien samt Modi
 entsprechen dem geprüften Apply- und Development-Stand.
-Der anschließend vom Nutzer gestartete [CI-Lauf 37459998721](https://github.com/cdoehn/patch-harbor/actions/runs/37459998721)
+Der anschließend vom Nutzer gestartete [CI-Lauf 37459998721](https://github.com/cdoehn/patchharbor/actions/runs/37459998721)
 bestätigt denselben vollständigen Commit: alle sechs Jobs erfolgreich,
 einschließlich Windows-Core, E2E, Plattform, Packaging und PowerShell 7.
 Damit sind die zuvor offenen Abschlussprüfungen bestätigt und dieser Plan ist

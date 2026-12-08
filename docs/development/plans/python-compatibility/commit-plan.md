@@ -25,7 +25,7 @@ Fehler-, Paket-, Ressourcen- und Übergabeverträge gelten weiter.
 | Result-SHA-256 | `0fa06af4bd8d49b9a2c731fd80585db47a43b912f768c94e723c7e35d279411f` |
 | Fingerprint / Algorithmus | `7c9d2a24e397e0e5` / `patchharbor-state-v1` |
 | Inventar | 335 Dateien, tatsächlicher erfolgreicher Apply, sauberer Baum |
-| Abgeschlossene Basisabnahme | manuelle CI [37802304850](https://github.com/cdoehn/patch-harbor/actions/runs/37802304850), sechs erfolgreiche Jobs auf obigem Commit |
+| Abgeschlossene Basisabnahme | manuelle CI [37802304850](https://github.com/cdoehn/patchharbor/actions/runs/37802304850), sechs erfolgreiche Jobs auf obigem Commit |
 | Lokaler letzter Nachweis | Development 3075 passed / 9 skipped; Apply 3052 passed / 8 skipped |
 
 Diese Werte dokumentieren die gelesene Ausgangsbasis. Jedes Folgebundle bindet
@@ -520,7 +520,7 @@ Repository-ID `e7a93d72-62dc-4759-97e8-6bf6cdf10e90`, Fingerprint
 `7c9d2a24e397e0e5` / `patchharbor-state-v1`. 353 Dateien, sauberer Baum.
 Development 3247 passed / 16 skipped, Apply 3224 passed / 15 skipped.
 
-Christians [manueller Lauf 38551979998](https://github.com/cdoehn/patch-harbor/actions/runs/38551979998)
+Christians [manueller Lauf 38551979998](https://github.com/cdoehn/patchharbor/actions/runs/38551979998)
 prüfte denselben vollständigen Commit. Das bereitgestellte Logarchiv hat SHA-256
 `07a65a3c3b3302cfd36ee76870f33b789de9635afd719c4d04f8e84e8651013f`.
 Vier Joblogs enden grün (Ubuntu 3.11/3.12/3.14 und Windows 3.12); acht enthalten
@@ -556,7 +556,7 @@ Repository-ID `e7a93d72-62dc-4759-97e8-6bf6cdf10e90`, Fingerprint
 `7c9d2a24e397e0e5` / `patchharbor-state-v1`; 353 Dateien, sauberer Baum.
 Development 3263 passed / 16 skipped, Apply 3240 passed / 15 skipped.
 
-Christians [manueller Lauf 38559897782](https://github.com/cdoehn/patch-harbor/actions/runs/38559897782)
+Christians [manueller Lauf 38559897782](https://github.com/cdoehn/patchharbor/actions/runs/38559897782)
 prüfte diesen vollständigen Commit. Das bereitgestellte Logarchiv hat SHA-256
 `9bee9f2a67a5899cdb499e6306dda6fd6a5e390dc20488ed60e0554ebcf7cf43`.
 Neun Joblogs enden erfolgreich. Beide Docker-Jobs bestehen alle vier parallelen
@@ -605,7 +605,7 @@ Repository-ID `e7a93d72-62dc-4759-97e8-6bf6cdf10e90`, Fingerprint
 `7c9d2a24e397e0e5` / `patchharbor-state-v1`; 354 Dateien, sauberer Baum.
 Development 3276 passed / 16 skipped, Apply 3253 passed / 15 skipped.
 
-Christians [manueller Lauf 38585784200](https://github.com/cdoehn/patch-harbor/actions/runs/38585784200)
+Christians [manueller Lauf 38585784200](https://github.com/cdoehn/patchharbor/actions/runs/38585784200)
 prüfte denselben Commit. SHA-256 des bereitgestellten Logarchivs:
 `5a4bc88269836bd2e2cb2545d6701998f8c67fff57f7cd0f1cc404aedde47bac`.
 Elf Joblogs enden erfolgreich, einschließlich beider Docker-Uploads und aller
@@ -662,7 +662,7 @@ Fingerprint `7c9d2a24e397e0e5`, Algorithmus `patchharbor-state-v1`.
 
 ### Bestätigte native Implementierungsabnahme
 
-Christian startete [CI 38596693717](https://github.com/cdoehn/patch-harbor/actions/runs/38596693717)
+Christian startete [CI 38596693717](https://github.com/cdoehn/patchharbor/actions/runs/38596693717)
 manuell auf diesem vollständigen Commit. Alle zwölf Jobs sind grün. Die zwölf
 Artefakte wurden heruntergeladen und ihre 39 vollständigen Testreports mit
 je vier Workern geprüft: Sammlungen, Worker-Enden, Pflichtfälle, Skips,

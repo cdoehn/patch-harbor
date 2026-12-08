@@ -1,6 +1,6 @@
 # CI-072: corrections after the first 1.6.0 integration CI
 
-The manually dispatched [run 41220319490](https://github.com/cdoehn/patch-harbor/actions/runs/41220319490)
+The manually dispatched [run 41220319490](https://github.com/cdoehn/patchharbor/actions/runs/41220319490)
 tested main at `d6c3450da8f3bc6731911141acfec62449e06a96`: six jobs passed and
 six failed. That merge has the same tracked tree as SRI-04
 `29c9cfdc095517e7c4cfd4a4c0588cd90655f0b9`; dev currently has the same merge

@@ -19,7 +19,7 @@ Alle 478 effektiven Dateien wurden nativ aus dem Result validiert und vor
 
 ## Befund und Korrektur
 
-Im [manuellen CI-Lauf 42686105237](https://github.com/cdoehn/patch-harbor/actions/runs/42686105237)
+Im [manuellen CI-Lauf 42686105237](https://github.com/cdoehn/patchharbor/actions/runs/42686105237)
 scheitert ausschließlich die Windows-2025-/Python-3.12-Lane. Der Core-Test
 `test_actual_apply_publishes_effective_timeout_output_and_result` wartet acht
 Sekunden ab Apply-Start auf den effektiven Entrypoint-Timeout. Die Lane meldet

@@ -1,6 +1,6 @@
 # Result-Verifikation auf CIFS – Korrekturplan
 
-Beauftragt am 6. Oktober 2026 zu [Issue 1](https://github.com/cdoehn/patch-harbor/issues/1).
+Beauftragt am 6. Oktober 2026 zu [Issue 1](https://github.com/cdoehn/patchharbor/issues/1).
 Grundlage: Fehlerbericht zu 1.2.1 und ergänzende Nutzerentscheidung für ansteigende
 Pausen mit insgesamt fünf Minuten Standardwartezeit. Der Watcher-Plan ist durch
 Bundle 022 und die erfolgreiche CI abgeschlossen; dies ist ein eigener Korrekturauftrag.
@@ -20,7 +20,7 @@ SHA-256: `ebdfde1ef19fc9a2fbb1c8205b4841919a9660bfc73d38221d300d2884b00604`.
 Alle 282 Ausgangsdateien samt Modi sind mit Result, Development und Apply
 abgeglichen. Tatsächlicher Apply und Push bestätigt, saubere Apply-Arbeitskopie;
 jeweils 2.386 Tests bestanden / 7 übersprungen seriell und parallel.
-[CI 37459998721](https://github.com/cdoehn/patch-harbor/actions/runs/37459998721)
+[CI 37459998721](https://github.com/cdoehn/patchharbor/actions/runs/37459998721)
 bestätigt sechs erfolgreiche Jobs auf genau diesem Commit einschließlich Windows.
 Das Format-1-Result hat kein Wheel; der vertrauenswürdige lokale Core-Fallback gilt.
 

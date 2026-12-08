@@ -1,6 +1,6 @@
 # PatchHarbor
 
-[![Latest GitHub release](https://img.shields.io/github/v/release/cdoehn/patch-harbor)](https://github.com/cdoehn/patch-harbor/releases/latest)
+[![Latest GitHub release](https://img.shields.io/github/v/release/cdoehn/patchharbor)](https://github.com/cdoehn/patchharbor/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](#install-and-discover-the-workflow)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Platforms: Linux and Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)](#install-and-discover-the-workflow)
@@ -29,7 +29,7 @@ The explicit shared paths below also work with older pipx versions that report
 sudo env PIPX_HOME=/opt/pipx \
   PIPX_BIN_DIR=/usr/local/bin \
   PIPX_MAN_DIR=/usr/local/share/man \
-  pipx install "https://github.com/cdoehn/patch-harbor/releases/download/v2.0.3/patchharbor-2.0.3-py3-none-any.whl"
+  pipx install "https://github.com/cdoehn/patchharbor/releases/download/v2.0.3/patchharbor-2.0.3-py3-none-any.whl"
 ```
 
 This installs both `patchharbor` and `patchharbor-watcher` for all users.
@@ -46,12 +46,12 @@ Alternatively, build and install directly from the released Git tag:
 sudo env PIPX_HOME=/opt/pipx \
   PIPX_BIN_DIR=/usr/local/bin \
   PIPX_MAN_DIR=/usr/local/share/man \
-  pipx install "git+https://github.com/cdoehn/patch-harbor.git@v2.0.3"
+  pipx install "git+https://github.com/cdoehn/patchharbor.git@v2.0.3"
 ```
 
 Replace `@v2.0.3` with `@dev` to install the development branch. The release wheel
 is the recommended route for the artifact published and checked by release CI.
-The standalone Core-PYZ in [GitHub Releases](https://github.com/cdoehn/patch-harbor/releases)
+The standalone Core-PYZ in [GitHub Releases](https://github.com/cdoehn/patchharbor/releases)
 contains Core only; the full package above includes the watcher.
 
 The installed CLI is the complete, English operator manual:

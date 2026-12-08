@@ -186,7 +186,7 @@ state_fingerprint `7c9d2a24e397e0e5`, fingerprint_algorithm `patchharbor-state-v
 
 **CI-Befund und Bundle 008 / FIX `1.c.R-FIX2`, unverändert 8/18:**
 `Fix: repair runtime acceptance setup and expose ACL restoration failures [RIV 1.c.R-FIX2]`.
-Der manuell gestartete [Acceptance-Lauf 37188040469, Versuch 1](https://github.com/cdoehn/patch-harbor/actions/runs/37188040469)
+Der manuell gestartete [Acceptance-Lauf 37188040469, Versuch 1](https://github.com/cdoehn/patchharbor/actions/runs/37188040469)
 auf genau diesem HEAD ist fehlgeschlagen. Beide nativen Ubuntu-Jobs und der
 separate PowerShell-7-Plattformjob meldeten Erfolg; Windows-Packaging meldete
 8 Fehler / 16 bestandene Tests / 1 Skip. Beide Docker-Jobs scheiterten am
@@ -230,7 +230,7 @@ state_fingerprint `7c9d2a24e397e0e5`, fingerprint_algorithm `patchharbor-state-v
 
 **CI-Befund und Bundle 009 / FIX `1.c.R-FIX3`, unverändert 8/18:**
 `Fix: verify restored Windows ACLs across native inheritance normalization [RIV 1.c.R-FIX3]`.
-Der manuelle [Acceptance-Lauf 37191971893, Versuch 1](https://github.com/cdoehn/patch-harbor/actions/runs/37191971893)
+Der manuelle [Acceptance-Lauf 37191971893, Versuch 1](https://github.com/cdoehn/patchharbor/actions/runs/37191971893)
 auf genau diesem HEAD meldet fünf erfolgreiche Jobs (Linux, Docker, separates
 PowerShell 7); nur Windows-Packaging scheitert mit 8 Fehlern / 23 bestandenen
 Tests / 1 Skip. Das vollständige Joblog 111405903594 zeigt vier wiederkehrende
@@ -270,7 +270,7 @@ Vollständige Bindung: repo_id `e7a93d72-62dc-4759-97e8-6bf6cdf10e90`,
 base_commit `f4b0920cadac710cd48568fb16d517e9c92fe692`,
 state_fingerprint `7c9d2a24e397e0e5`, fingerprint_algorithm `patchharbor-state-v1`.
 
-**GATE-RUNTIME bestätigt:** Der manuelle [Acceptance-Lauf 37206108132, Versuch 1](https://github.com/cdoehn/patch-harbor/actions/runs/37206108132)
+**GATE-RUNTIME bestätigt:** Der manuelle [Acceptance-Lauf 37206108132, Versuch 1](https://github.com/cdoehn/patchharbor/actions/runs/37206108132)
 prüft genau diesen vollständigen HEAD erfolgreich in allen sechs Jobs.
 Windows-Packaging: 65 bestanden / 1 POSIX-Skip, Python 3.12; beide Windows-Engines,
 Rechtewiederherstellung und installierte Roundtrips sind damit nativ bestätigt.
@@ -1090,7 +1090,7 @@ Apply-Arbeitsbaum und Development-Ausgang überein. Apply ist sauber; `origin/de
 zeigt auf denselben Endcommit. Der zusätzliche Apply-Skip betrifft das dort
 fehlende optionale uv; die CI-Lane Ubuntu 26.04 hat den uv-Nachweis bestanden.
 
-CI [37297611484](https://github.com/cdoehn/patch-harbor/actions/runs/37297611484),
+CI [37297611484](https://github.com/cdoehn/patchharbor/actions/runs/37297611484),
 Attempt 1 auf diesem vollständigen Endcommit: native Ubuntu 24.04/26.04 und
 Windows PowerShell 7 erfolgreich; Windows PowerShell 5.1 sowie beide Docker-Jobs
 fehlgeschlagen. Windows erreichte vor dem Ein-Sekunden-Timeout teilweise noch

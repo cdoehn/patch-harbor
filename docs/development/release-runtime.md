@@ -61,9 +61,9 @@ gates. Each publication or installation requires its own authorization.
 Example preparation and acceptance dispatches (set the actual full values):
 
 ```bash
-gh workflow run acceptance-tests.yml --repo cdoehn/patch-harbor --ref dev -f release_action=prepare -f release_version="$VERSION" -f expected_commit="$COMMIT" -f handoff_id="$PREPARE_ID"
-gh workflow run acceptance-tests.yml --repo cdoehn/patch-harbor --ref dev -f release_action=none -f expected_commit="$COMMIT" -f handoff_id="$CI_ID"
-gh workflow run acceptance-tests.yml --repo cdoehn/patch-harbor --ref dev -f release_action=publish -f release_version="$VERSION" -f expected_commit="$COMMIT" -f acceptance_run_id="$CI_RUN" -f prepared_run_id="$PREPARE_RUN" -f handoff_id="$PUBLISH_ID"
+gh workflow run acceptance-tests.yml --repo cdoehn/patchharbor --ref dev -f release_action=prepare -f release_version="$VERSION" -f expected_commit="$COMMIT" -f handoff_id="$PREPARE_ID"
+gh workflow run acceptance-tests.yml --repo cdoehn/patchharbor --ref dev -f release_action=none -f expected_commit="$COMMIT" -f handoff_id="$CI_ID"
+gh workflow run acceptance-tests.yml --repo cdoehn/patchharbor --ref dev -f release_action=publish -f release_version="$VERSION" -f expected_commit="$COMMIT" -f acceptance_run_id="$CI_RUN" -f prepared_run_id="$PREPARE_RUN" -f handoff_id="$PUBLISH_ID"
 ```
 
 The required download files for a version `X.Y.Z` are:

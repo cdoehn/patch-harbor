@@ -23,7 +23,7 @@ from tools.test_results import validate
 from tools.acceptance_catalog import LANES, BY_ARTIFACT, artifact_names
 from tools.acceptance_evidence import evaluate_proofs
 
-REPOSITORY = "cdoehn/patch-harbor"
+REPOSITORY = "cdoehn/patchharbor"
 WORKFLOW = "acceptance-tests.yml"
 BRANCH = "dev"
 ARTIFACTS = {lane.artifact: lane.binding for lane in LANES}

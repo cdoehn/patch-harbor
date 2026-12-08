@@ -24,7 +24,7 @@ bestätigt den tatsächlichen 046-Apply, Commit und normalen Push auf
 `30e5de1d67a2d725ff192a0b97e50c2b0336bfcb`, einen sauberen Baum und
 3052 bestandene parallele Apply-Tests bei 8 Skips. Development: 3075 passed,
 9 skipped einschließlich der Übergabeprüfungen.
-Die von Christian gestartete [CI 37802304850](https://github.com/cdoehn/patch-harbor/actions/runs/37802304850)
+Die von Christian gestartete [CI 37802304850](https://github.com/cdoehn/patchharbor/actions/runs/37802304850)
 ist auf genau diesem Commit mit allen sechs Jobs grün; native Linux-/Windows-,
 PowerShell-7- und Docker-Nachweise wurden ausgewertet. Die zuvor roten Läufe
 bleiben unten historische Befunde. Christians erfolgreiche CIFS-Praxisprüfung
@@ -1046,7 +1046,7 @@ sind abgeglichen. Der Dokumentationsauftrag ist damit angewendet.
 Christian hat die finale CI selbst gestartet. Die vollständig gelieferte
 Log-ZIP `logs_102270400377.zip`, SHA-256
 `a8120e838cdfd975cc2b87656c47cf963bfa590e62504f9e721804d483175587`,
-gehört zu [Run 37750308948](https://github.com/cdoehn/patch-harbor/actions/runs/37750308948)
+gehört zu [Run 37750308948](https://github.com/cdoehn/patchharbor/actions/runs/37750308948)
 auf genau diesem Commit. Ubuntu 24.04/26.04 bestehen alle vier nativen Suites.
 Windows Core: 13 failed / 2198 passed / 102 skipped; PowerShell-7-Lane:
 17 failed / 286 passed / 17 skipped. Beide Docker-Lanes scheitern an demselben

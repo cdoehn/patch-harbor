@@ -627,7 +627,7 @@
 - Bundle 025 repariert ausschließlich die Übergabe dieses ersten PP-00-Schritts:
   semantische Repository-/Transportprüfung statt sechs exakter URL-Strings,
   SSH-Hostauflösung über die vorhandene Konfiguration, unveränderte Remotes.
-- Fetch- und Pushziel müssen weiterhin eindeutig `cdoehn/patch-harbor` sein.
+- Fetch- und Pushziel müssen weiterhin eindeutig `cdoehn/patchharbor` sein.
   Git-Remote-Stand und GitHub-API-Ref werden an denselben vollständigen Commit
   gebunden. Keine Zugangsdaten, URLs mit Tokens oder SSH-Schlüsselpfade im Log.
 - Plan Revision 3 hält Ursache, tatsächlichen schmutzigen Ausgangsstand und
