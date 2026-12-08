@@ -20,7 +20,7 @@ engineering contracts and records, not another operator CLI reference.
 - [Development and Apply workflow](workflow.md)
 - [Current CLI/cache/cleanup commit plan](cli-cache-cleanup/commit-plan.md)
 - [Test parallelism](test-parallelism.md), [timing](test-timing.md) and [diagnostics](test-diagnostics.md)
-- [Release procedure](release-runtime.md) and [2.0.2 release record](release-2.0.2.md)
+- [Release procedure](release-runtime.md) and [2.0.3 release record](release-2.0.3.md)
 - [Specification history](specification/SPECIFICATION.md) and [plan history](plans/2.0.0/commit-plan.md)
 
 Historical plans and specification changelogs describe their recorded builds.
