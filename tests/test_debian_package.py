@@ -74,8 +74,11 @@ def _assert_complete_debian_package(wheel, tmp_path):
         admin = root / 'var/lib/dpkg'
         admin.mkdir(parents=True)
         (admin / 'status').touch()
+        # Reproduce minimal Ubuntu's exclusion, then explicitly request every
+        # file for this isolated package proof, irrespective of host defaults.
         unpack = subprocess.run(['dpkg', '--force-not-root', '--root=' + str(root),
                                  '--admindir=' + str(admin), '--log=' + str(tmp_path / 'dpkg.log'),
+                                 '--path-exclude=/usr/share/man/*', '--path-include=/*',
                                  '--unpack', str(path)], capture_output=True, text=True)
         assert unpack.returncode == 0, unpack.stdout + unpack.stderr
         for name, (expected, _) in files.items():

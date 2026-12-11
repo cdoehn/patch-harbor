@@ -3,13 +3,17 @@ import gzip
 from io import BytesIO
 import sys
 import tarfile
+from zipfile import ZipFile
 
 import pytest
 
 from patchharbor.cli_parser import _build_parser
+from patchharbor import api
 from scripts import debian_package as deb
 from scripts.deb_container_acceptance import checked
+from scripts.deb_installed_probe import PROBE_TASK
 from scripts.generate_cli_assets import command_tree, manpage
+from tests.pack_support import request_files
 
 pytestmark = pytest.mark.packaging
 
@@ -55,3 +59,12 @@ def test_container_failure_exposes_real_command_output_and_exit_code():
                 'import sys; print("unpack progress"); print("missing directory", file=sys.stderr); sys.exit(7)')
     assert 'unpack progress' in str(failure.value)
     assert 'missing directory' in str(failure.value)
+
+
+def test_installed_probe_task_passes_the_actual_pack_and_validation_contract(request_files):
+    contents, reference, output = request_files
+    (contents / 'run.sh').write_bytes(PROBE_TASK)
+    task = api.pack_task(contents, reference_bundle=reference, entrypoint='run.sh', output_directory=output)
+    assert api.validate_task(task.path, reference_bundle=reference).binding_matches
+    with ZipFile(task.path) as archive:
+        assert archive.read('run.sh') == PROBE_TASK

@@ -64,7 +64,9 @@ def main():
         checked('dpkg', '--compare-versions', previous_version, 'lt', facts['version'])
     else:
         assert facts['revision'] == 1, 'packaging revisions require an actual older DEB upgrade proof'
-    checked('dpkg', '--install', str(initial))
+    # Minimal Ubuntu images exclude manuals through the ambient dpkg config.
+    # This fixture proves the complete package, including its generated manuals.
+    checked('dpkg', '--path-include=/*', '--install', str(initial))
     no_watcher()
     # Seed actual registry/repository/Exchange state with the old installation.
     probe = Path(__file__).with_name('deb_installed_probe.py')
@@ -77,7 +79,7 @@ def main():
     checked('runuser', '-u', 'ph-acceptance', '--', 'sh', '-c',
             'mkdir -p "$HOME/retained"; printf "keep\\n" > "$HOME/retained/application-owned.pyz"')
     before_upgrade = inventory(home)
-    checked('dpkg', '--install', str(deb))
+    checked('dpkg', '--path-include=/*', '--install', str(deb))
     assert inventory(home) == before_upgrade, 'upgrade changed user-owned files'
     no_watcher()
     probe = Path(__file__).with_name('deb_installed_probe.py')
@@ -98,7 +100,7 @@ def main():
     if args.apt_root:
         # The local file: source exercises signatures and indices without network.
         if args.previous:
-            checked('dpkg', '--install', str(args.previous))
+            checked('dpkg', '--path-include=/*', '--install', str(args.previous))
             no_watcher()
         checked('gpg', '--dearmor', '--output', '/usr/share/keyrings/patchharbor.gpg',
                 str(args.apt_root / 'patchharbor.asc'))
@@ -107,7 +109,8 @@ def main():
         options = ['-o', 'Dir::Etc::sourcelist=sources.list.d/patchharbor.list',
                    '-o', 'Dir::Etc::sourceparts=-', '-o', 'APT::Get::List-Cleanup=0']
         checked('apt-get', *options, 'update')
-        checked('apt-get', *options, '--no-install-recommends', '-y', 'install', 'patchharbor=' + facts['version'])
+        checked('apt-get', *options, '-o', 'Dpkg::Options::=--path-include=/*',
+                '--no-install-recommends', '-y', 'install', 'patchharbor=' + facts['version'])
         assert checked('dpkg-query', '--showformat=${Version}', '--show', 'patchharbor') == facts['version']
         assert inventory(home) == before_removal
         no_watcher()

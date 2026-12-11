@@ -7,6 +7,9 @@ import subprocess
 import sys
 
 
+PROBE_TASK = b'#!/usr/bin/env bash\n# PATCHHARBOR\nprintf "verified\\n" > proof.txt\n'
+
+
 def main():
     assert os.geteuid() != 0, 'installed probe must run as an ordinary user'
     expected_version, expected_runtime, workspace = sys.argv[1:]
@@ -35,7 +38,7 @@ def main():
     snapshot = api.read_reference_snapshot(reference.path, expected_sha256=sha256(reference.path.read_bytes()).hexdigest())
     assert snapshot.runtime.artifact_sha256 == expected_runtime
     contents = root / 'task'; contents.mkdir()
-    (contents / 'run.sh').write_text('#!/bin/sh\n# PATCHHARBOR\nprintf "verified\\n" > proof.txt\n', encoding='utf-8')
+    (contents / 'run.sh').write_bytes(PROBE_TASK)
     task = api.pack_task(contents, reference_bundle=reference.path, entrypoint='run.sh', output_directory=exchange)
     assert api.validate_task(task.path, reference_bundle=reference.path).binding_matches
     result = api.execute(task.path)
