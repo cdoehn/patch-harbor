@@ -1,0 +1,6 @@
+ARG UBUNTU_VERSION
+FROM ubuntu:${UBUNTU_VERSION}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git bash-completion ca-certificates gnupg \
+    && rm -rf /var/lib/apt/lists/*
+# All downloads end here. Package installation and its proofs run --network=none.
