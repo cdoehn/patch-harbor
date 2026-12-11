@@ -8,10 +8,10 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 
 from scripts.debian_package import deb_name, read_deb, require
+from scripts.gnupg_process import GnuPG
 
 INDEX = 'dists/stable/patchharbor-packages.json'
 POOL = 'pool/main/p/patchharbor/'
@@ -23,6 +23,7 @@ class SigningKey:
         require(isinstance(armored, str) and armored.strip(), 'APT_SIGNING_KEY is required')
         require(re.fullmatch(r'(?:[A-F0-9]{40}|[A-F0-9]{64})', fingerprint or ''),
                 'APT_SIGNING_FINGERPRINT must be the full uppercase primary fingerprint')
+        self.gnupg = GnuPG()
         # Leave room for GPG's agent socket names on Windows as well as Unix.
         self.directory = tempfile.TemporaryDirectory(prefix='ph-apt-')
         self.home = Path(self.directory.name); self.home.chmod(0o700)
@@ -43,16 +44,14 @@ class SigningKey:
             raise
 
     def run(self, *args, input=None):
-        done = subprocess.run(['gpg', '--homedir', str(self.home), '--batch', '--yes', *args],
-                              input=input, capture_output=True, timeout=120)
+        done = self.gnupg.run('--homedir', self.home, '--batch', '--yes', *args, input=input)
         # Never include key material, passphrases or process input in diagnostics.
         require(done.returncode == 0, 'APT signing or signature verification failed')
         return done.stdout
 
     def close(self):
         try:
-            subprocess.run(['gpgconf', '--homedir', str(self.home), '--kill', 'gpg-agent'],
-                           capture_output=True, timeout=10)
+            self.gnupg.stop_agent(self.home)
         finally:
             self.directory.cleanup()
 
@@ -67,12 +66,12 @@ class SigningKey:
 
     def sign(self, source, output, *, clear=False):
         self.run('--pinentry-mode', 'loopback', '--passphrase-fd', '0', '--local-user', self.fingerprint,
-                 '--digest-algo', 'SHA256', '--output', str(output),
-                 '--clearsign' if clear else '--detach-sign', str(source),
+                 '--digest-algo', 'SHA256', '--output', output,
+                 '--clearsign' if clear else '--detach-sign', source,
                  input=(self.passphrase + '\n').encode())
 
     def verify(self, signature, data=None):
-        self.run('--verify', str(signature), *([] if data is None else [str(data)]))
+        self.run('--verify', signature, *([] if data is None else [data]))
 
 
 def _digest(raw):
@@ -83,7 +82,7 @@ def _signed_files(site, key):
     release = site / 'dists/stable/Release'
     key.verify(site / 'dists/stable/Release.gpg', release)
     key.verify(site / 'dists/stable/InRelease')
-    cleartext = key.run('--decrypt', str(site / 'dists/stable/InRelease'))
+    cleartext = key.run('--decrypt', site / 'dists/stable/InRelease')
     require(cleartext == release.read_bytes(), 'APT detached and clear signatures bind different releases')
     text = release.read_text(encoding='ascii')
     require('\nSHA256:\n' in text, 'signed APT release has no SHA256 inventory')

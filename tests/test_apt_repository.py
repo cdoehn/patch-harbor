@@ -3,19 +3,20 @@ from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 
 import pytest
 from scripts import apt_repository as apt
 from scripts import debian_package as deb
 from scripts import github_branch as branch
+from scripts.gnupg_process import GnuPG
 
 
 @pytest.fixture(scope='module')
 def signing_key():
     if not shutil.which('gpg'):
         pytest.skip('GnuPG unavailable; installed APT acceptance is mandatory on Linux release jobs')
+    tools = GnuPG()
     # GPG agent sockets need a short path, especially on Windows. Do not nest
     # the keyring below pytest's per-worker directory (GnuPG issue T4338).
     with tempfile.TemporaryDirectory(prefix='ph-gpg-') as name:
@@ -23,15 +24,14 @@ def signing_key():
         root.chmod(0o700)
 
         def gpg(*args):
-            done = subprocess.run(
-                ['gpg', '--homedir', str(root), '--batch', '--pinentry-mode',
-                 'loopback', '--passphrase-fd', '0', *args],
-                input=b'\n', capture_output=True, timeout=120,
+            done = tools.run(
+                '--homedir', root, '--batch', '--pinentry-mode',
+                'loopback', '--passphrase-fd', '0', *args, input=b'\n',
             )
             if done.returncode:
                 # Only this disposable test key's diagnostics, never exported
                 # private key bytes from stdout or a release signing secret.
-                pytest.fail(f'GPG test-key command {args[0]} failed ({done.returncode}): '
+                pytest.fail(f'GPG test-key command {tools.executable} {args[0]} failed ({done.returncode}): '
                             + done.stderr.decode(errors='replace'), pytrace=False)
             return done.stdout
 
@@ -43,8 +43,7 @@ def signing_key():
             with apt.SigningKey(armored, fingerprint) as key:
                 yield key
         finally:
-            subprocess.run(['gpgconf', '--homedir', str(root), '--kill', 'gpg-agent'],
-                           capture_output=True, timeout=10)
+            tools.stop_agent(root)
 
 
 def candidate(root, revision=1, runtime='b' * 64):
