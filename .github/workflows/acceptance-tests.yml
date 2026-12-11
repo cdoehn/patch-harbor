@@ -21,6 +21,10 @@ on:
         description: Stable version for prepare/publish; must match expected_commit
         type: string
         default: ""
+      debian_revision:
+        description: Debian packaging revision (1 uses the ordinary product tag)
+        type: string
+        default: "1"
       acceptance_run_id:
         description: Successful acceptance Run-ID for exactly expected_commit
         type: string
@@ -316,9 +320,12 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_VERSION: ${{ inputs.release_version }}
+      DEBIAN_REVISION: ${{ inputs.debian_revision }}
       ACCEPTANCE_RUN_ID: ${{ inputs.acceptance_run_id }}
       DISPATCH_COMMIT: ${{ github.sha }}
     steps:
@@ -333,8 +340,12 @@ jobs:
       - name: Build once and verify public consumers before tagging and CI
         run: >-
           python scripts/release_runtime.py prepare
-          --version "$RELEASE_VERSION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
+          --version "$RELEASE_VERSION" --debian-revision "$DEBIAN_REVISION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
           --assets "${{ runner.temp }}/release/assets" --workspace "${{ runner.temp }}/release/evidence"
+      - name: Attest the original prepared Debian package
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/release/assets/*.deb
       - name: Preserve the exact candidate bytes for subsequent CI and publication
         uses: actions/upload-artifact@v7
         with:
@@ -343,17 +354,57 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  release-deb-acceptance:
+    name: DEB release gate - Ubuntu ${{ matrix.ubuntu }}
+    needs: release-prepare
+    if: ${{ inputs.release_action == 'prepare' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04", "26.04"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          name: patchharbor-prepared-release
+          path: ${{ runner.temp }}/release
+      - name: Verify the actual installed package offline as an ordinary user
+        run: >-
+          python scripts/release_debian.py --release-root "${{ runner.temp }}/release"
+          --ubuntu "${{ matrix.ubuntu }}" --report-dir "${{ runner.temp }}/deb-evidence"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: patchharbor-deb-ubuntu-${{ matrix.ubuntu }}
+          path: ${{ runner.temp }}/deb-evidence/*.json
+          if-no-files-found: error
+          retention-days: 14
+
   release-publish:
     name: Publish verified runtime release
     if: ${{ inputs.release_action == 'publish' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
+    concurrency:
+      group: patchharbor-release-and-apt
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       contents: write
       actions: read
+      attestations: read
+      pages: write
+      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_VERSION: ${{ inputs.release_version }}
+      DEBIAN_REVISION: ${{ inputs.debian_revision }}
       ACCEPTANCE_RUN_ID: ${{ inputs.acceptance_run_id }}
       PREPARED_RUN_ID: ${{ inputs.prepared_run_id }}
       DISPATCH_COMMIT: ${{ github.sha }}
@@ -365,7 +416,7 @@ jobs:
       - name: Verify preparation run and exact dispatch commit
         run: >-
           python scripts/release_runtime.py verify-preparation
-          --version "$RELEASE_VERSION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
+          --version "$RELEASE_VERSION" --debian-revision "$DEBIAN_REVISION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
           --acceptance-run-id "$ACCEPTANCE_RUN_ID" --prepared-run-id "$PREPARED_RUN_ID"
           --assets "${{ runner.temp }}/release/assets" --workspace "${{ runner.temp }}/release/evidence"
       - name: Download the original prepared assets without rebuilding
@@ -375,18 +426,67 @@ jobs:
           path: ${{ runner.temp }}/release
           github-token: ${{ github.token }}
           run-id: ${{ inputs.prepared_run_id }}
+      - name: Download all original installed-DEB proofs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: patchharbor-deb-ubuntu-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release/evidence/deb
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.prepared_run_id }}
       - name: Install metadata and canonical-byte verification dependencies
         run: python -m pip install --disable-pip-version-check -e ".[dev]"
+      - name: Require configured Pages and the pinned APT signing key before publishing
+        env:
+          PATCHHARBOR_APT_SIGNING_KEY: ${{ secrets.PATCHHARBOR_APT_SIGNING_KEY }}
+          PATCHHARBOR_APT_SIGNING_PASSPHRASE: ${{ secrets.PATCHHARBOR_APT_SIGNING_PASSPHRASE }}
+          PATCHHARBOR_APT_SIGNING_FINGERPRINT: ${{ vars.PATCHHARBOR_APT_SIGNING_FINGERPRINT }}
+        run: python scripts/publish_apt.py preflight
       - name: Require exact tag and CI, upload draft, verify and publish
         run: >-
           python scripts/release_runtime.py publish
-          --version "$RELEASE_VERSION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
+          --version "$RELEASE_VERSION" --debian-revision "$DEBIAN_REVISION" --commit "$PATCHHARBOR_EXPECTED_COMMIT"
           --acceptance-run-id "$ACCEPTANCE_RUN_ID"
           --assets "${{ runner.temp }}/release/assets" --workspace "${{ runner.temp }}/release/evidence"
+      - name: Stage a signed APT source from the verified published download
+        env:
+          PATCHHARBOR_APT_SIGNING_KEY: ${{ secrets.PATCHHARBOR_APT_SIGNING_KEY }}
+          PATCHHARBOR_APT_SIGNING_PASSPHRASE: ${{ secrets.PATCHHARBOR_APT_SIGNING_PASSPHRASE }}
+          PATCHHARBOR_APT_SIGNING_FINGERPRINT: ${{ vars.PATCHHARBOR_APT_SIGNING_FINGERPRINT }}
+        run: >-
+          python scripts/publish_apt.py stage --release-root "${{ runner.temp }}/release"
+          --site-dir "${{ runner.temp }}/apt-site"
+      - name: Verify Signed-By APT installation on all three supported LTS releases
+        shell: bash
+        run: |
+          for ubuntu in 22.04 24.04 26.04; do
+            python scripts/release_debian.py --release-root "${{ runner.temp }}/release" \
+              --ubuntu "$ubuntu" --report-dir "${{ runner.temp }}/release/evidence/apt" \
+              --apt-root "${{ runner.temp }}/apt-site"
+          done
+      - name: Persist the accepted immutable package pool
+        run: >-
+          python scripts/publish_apt.py commit-site --release-root "${{ runner.temp }}/release"
+          --site-dir "${{ runner.temp }}/apt-site"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/apt-site
+      - name: Deploy verified APT source
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify publicly downloaded APT bytes
+        run: >-
+          python scripts/publish_apt.py verify-public --release-root "${{ runner.temp }}/release"
+          --site-dir "${{ runner.temp }}/apt-site"
       - name: Preserve post-publication download proof
         uses: actions/upload-artifact@v7
         with:
           name: patchharbor-published-release-proof
-          path: ${{ runner.temp }}/release/evidence/published.json
+          path: |
+            ${{ runner.temp }}/release/evidence/published.json
+            ${{ runner.temp }}/release/evidence/debian-verification.json
+            ${{ runner.temp }}/release/evidence/apt-*.json
+            ${{ runner.temp }}/release/evidence/apt/*.json
           if-no-files-found: error
           retention-days: 14

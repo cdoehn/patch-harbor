@@ -34,6 +34,7 @@ def candidate(tmp_path,monkeypatch):
     work=tmp_path/'work';work.mkdir()
     (work/'prepared.json').write_text(json.dumps({'version':version,'commit':COMMIT,'acceptance_run_id':123,
         'manifest_sha256':sha256((root/'runtime-manifest.json').read_bytes()).hexdigest()}))
+    monkeypatch.setattr(release,'verify_for_publication',lambda *a:None)
     return SimpleNamespace(root=root,version=version,manifest=manifest,work=work)
 
 
@@ -114,7 +115,10 @@ def test_preparation_requires_approved_dispatch_attempt_job_and_artifact(monkeyp
            'run_attempt': 7}
     jobs = [{'name': 'Prepare verified runtime release', 'conclusion': 'success',
              'head_sha': COMMIT}]
+    jobs += [{'name':'DEB release gate - Ubuntu '+u,'conclusion':'success','head_sha':COMMIT}
+             for u in release.UBUNTU_PROFILES]
     artifacts = [{'name': 'patchharbor-prepared-release', 'expired': False}]
+    artifacts += [{'name':'patchharbor-deb-ubuntu-'+u,'expired':False} for u in release.UBUNTU_PROFILES]
     run_faults = {
         'commit': ('head_sha', 'b' * 40), 'branch': ('head_branch', 'other'),
         'event': ('event', 'push'), 'workflow': ('workflow_id', 10),
@@ -292,6 +296,7 @@ def test_prepare_builds_and_checks_without_ci_or_tag(candidate,monkeypatch,tmp_p
         (out/'runtime-manifest.json').write_text(json.dumps(c.manifest))
         calls.append('manifest');return c.manifest
     monkeypatch.setattr(release,'write_manifest',manifest)
+    monkeypatch.setattr(release,'capture_previous',lambda *a:None)
     monkeypatch.setattr(release.subprocess,'run',lambda *a,**kw:SimpleNamespace(stdout='{}'))
     release.prepare(c.version,COMMIT,output,c.work)
     assert calls==['checkout','build','deb','manifest','checkout']

@@ -14,7 +14,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from scripts import run_handoff_ci as ci
 from scripts.build_release import build_release
-from scripts.debian_package import build_deb, release_tag
+from scripts.debian_package import build_deb, release_tag, UBUNTU_PROFILES
+from scripts.release_debian import capture_previous, verify_for_publication
 from scripts.release_source import validate_release_checkout
 from scripts.release_artifacts import release_asset_names, require, verify_assets, verify_distributions, write_manifest
 
@@ -85,10 +86,11 @@ def prepare(version, commit, output, workspace, revision=1):
             '--fixture-root',str(workspace/kind),'--case',kind],check=True,capture_output=True,text=True)
         (workspace/(kind+'-proof.json')).write_text(done.stdout)
     manifest=write_manifest(output,version,commit,proofs['pyz'],revision)
+    previous=capture_previous(manifest,workspace)
     validate_published_release_checkout(version,commit)
     (workspace/'prepared.json').write_text(json.dumps({'version':version,'commit':commit,
         'manifest_sha256':sha256((output/'runtime-manifest.json').read_bytes()).hexdigest(),
-        'runtime':manifest['runtime'],'distribution_proofs':proofs},indent=2)+'\n')
+        'runtime':manifest['runtime'],'distribution_proofs':proofs,'previous_debian':previous},indent=2)+'\n')
 
 
 def compare_downloads(release, directory, version, *, complete, revision=1):
@@ -112,6 +114,7 @@ def publish(version, commit, run_id, directory, workspace, revision=1):
     require(prepared['version']==version and prepared['commit']==commit
             and prepared['manifest_sha256']==sha256((directory/'runtime-manifest.json').read_bytes()).hexdigest(),
             'prepared artifact binding differs')
+    verify_for_publication(directory,workspace,manifest,prepared)
     review=ci.run(commit,run_id,attempt=observed['run_attempt'],workspace=workspace/'ci'/uuid4().hex)
     require(review['status']=='success','complete CI evidence required')
     verify_ci_builds(review,version,manifest['runtime']['sha256'])
@@ -178,9 +181,16 @@ def verify_preparation(commit, run_id):
     prepared=[j for j in jobs if j['name']=='Prepare verified runtime release']
     require(len(prepared)==1 and prepared[0]['conclusion']=='success' and prepared[0]['head_sha']==commit,
             'preparation job is not successful')
+    for ubuntu in UBUNTU_PROFILES:
+        matching=[j for j in jobs if j['name']=='DEB release gate - Ubuntu '+ubuntu]
+        require(len(matching)==1 and matching[0]['conclusion']=='success' and matching[0]['head_sha']==commit,
+                'installed DEB preparation gate is missing or unsuccessful: '+ubuntu)
     artifacts=ci.pages(f'actions/runs/{run_id}/artifacts','artifacts')
     matches=[a for a in artifacts if a['name']=='patchharbor-prepared-release' and not a['expired']]
     require(len(matches)==1,'prepared artifact missing or ambiguous')
+    for ubuntu in UBUNTU_PROFILES:
+        matching=[a for a in artifacts if a['name']=='patchharbor-deb-ubuntu-'+ubuntu and not a['expired']]
+        require(len(matching)==1,'installed DEB preparation artifact missing or ambiguous: '+ubuntu)
 
 
 def main():
