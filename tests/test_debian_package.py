@@ -9,6 +9,7 @@ import pytest
 from scripts import debian_package as deb
 from scripts.generate_cli_assets import command_tree, completion, manpage
 from patchharbor.cli_parser import _build_parser
+from tests.bash_support import run_bash
 from tests.platform_support import PROJECT_ROOT
 
 pytestmark = pytest.mark.packaging
@@ -24,11 +25,8 @@ def test_completion_uses_nested_actual_parser_and_man_contains_full_help():
     page = gzip.decompress(manpage('patchharbor', nodes, {})).decode()
     assert 'runtime export' in page and '--output-dir' in page
     assert '\x1b' not in page
-    if shutil.which('bash'):
-        command = raw + '\nCOMP_WORDS=(patchharbor runtime ""); COMP_CWORD=2; _patchharbor\nprintf "%s\\n" "${COMPREPLY[@]}"\n'
-        result = subprocess.run(['bash', '--noprofile', '--norc'], input=command,
-                                capture_output=True, text=True, check=True)
-        assert 'export' in result.stdout.splitlines()
+    command = raw + '\nCOMP_WORDS=(patchharbor runtime ""); COMP_CWORD=2; _patchharbor\nprintf "%s\\n" "${COMPREPLY[@]}"\n'
+    assert 'export' in run_bash(command.encode('utf-8')).splitlines()
 
 
 def test_actual_wheel_to_deb_is_repeatable_complete_and_not_autostarted(installed_reference_producer, tmp_path):
