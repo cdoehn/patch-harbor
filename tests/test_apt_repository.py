@@ -1,8 +1,10 @@
 """Real signature verification and immutable package identities in a private keyring."""
 from copy import deepcopy
 from hashlib import sha256
+from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 import pytest
 from scripts import apt_repository as apt
@@ -11,20 +13,38 @@ from scripts import github_branch as branch
 
 
 @pytest.fixture(scope='module')
-def signing_key(tmp_path_factory):
+def signing_key():
     if not shutil.which('gpg'):
         pytest.skip('GnuPG unavailable; installed APT acceptance is mandatory on Linux release jobs')
-    root = tmp_path_factory.mktemp('private-signing-key'); root.chmod(0o700)
-    def gpg(*args):
-        return subprocess.check_output(['gpg', '--homedir', str(root), '--batch', '--pinentry-mode',
-            'loopback', '--passphrase', '', *args], stderr=subprocess.DEVNULL)
-    gpg('--quick-generate-key', 'Package test <package@example.invalid>', 'ed25519', 'sign', '1d')
-    fingerprint = next(line.split(':')[9] for line in gpg('--with-colons', '--fingerprint').decode().splitlines()
-                       if line.startswith('fpr:'))
-    armored = gpg('--armor', '--export-secret-keys', fingerprint).decode()
-    with apt.SigningKey(armored, fingerprint) as key:
-        yield key
-    subprocess.run(['gpgconf', '--homedir', str(root), '--kill', 'gpg-agent'], capture_output=True)
+    # GPG agent sockets need a short path, especially on Windows. Do not nest
+    # the keyring below pytest's per-worker directory (GnuPG issue T4338).
+    with tempfile.TemporaryDirectory(prefix='ph-gpg-') as name:
+        root = Path(name)
+        root.chmod(0o700)
+
+        def gpg(*args):
+            done = subprocess.run(
+                ['gpg', '--homedir', str(root), '--batch', '--pinentry-mode',
+                 'loopback', '--passphrase-fd', '0', *args],
+                input=b'\n', capture_output=True, timeout=120,
+            )
+            if done.returncode:
+                # Only this disposable test key's diagnostics, never exported
+                # private key bytes from stdout or a release signing secret.
+                pytest.fail(f'GPG test-key command {args[0]} failed ({done.returncode}): '
+                            + done.stderr.decode(errors='replace'), pytrace=False)
+            return done.stdout
+
+        try:
+            gpg('--quick-generate-key', 'Package test <package@example.invalid>', 'ed25519', 'sign', '1d')
+            fingerprint = next(line.split(':')[9] for line in gpg('--with-colons', '--fingerprint').decode().splitlines()
+                               if line.startswith('fpr:'))
+            armored = gpg('--armor', '--export-secret-keys', fingerprint).decode()
+            with apt.SigningKey(armored, fingerprint) as key:
+                yield key
+        finally:
+            subprocess.run(['gpgconf', '--homedir', str(root), '--kill', 'gpg-agent'],
+                           capture_output=True, timeout=10)
 
 
 def candidate(root, revision=1, runtime='b' * 64):
@@ -46,6 +66,9 @@ def test_signed_repository_retries_are_identical_and_revisions_preserve_runtime(
     path, manifest = candidate(tmp_path)
     site = tmp_path / 'site'
     first = apt.create_repository(site, path, manifest, signing_key)
+    for relative in ('dists/stable/Release', apt.INDEX, 'dists/stable/main/binary-amd64/Packages'):
+        raw = (site / relative).read_bytes()
+        assert raw.endswith(b'\n') and b'\r' not in raw
     before = {p.relative_to(site): p.read_bytes() for p in site.rglob('*') if p.is_file()}
     assert apt.create_repository(site, path, manifest, signing_key) == first
     assert {p.relative_to(site): p.read_bytes() for p in site.rglob('*') if p.is_file()} == before

@@ -23,7 +23,8 @@ class SigningKey:
         require(isinstance(armored, str) and armored.strip(), 'APT_SIGNING_KEY is required')
         require(re.fullmatch(r'(?:[A-F0-9]{40}|[A-F0-9]{64})', fingerprint or ''),
                 'APT_SIGNING_FINGERPRINT must be the full uppercase primary fingerprint')
-        self.directory = tempfile.TemporaryDirectory(prefix='patchharbor-apt-signing-')
+        # Leave room for GPG's agent socket names on Windows as well as Unix.
+        self.directory = tempfile.TemporaryDirectory(prefix='ph-apt-')
         self.home = Path(self.directory.name); self.home.chmod(0o700)
         self.fingerprint, self.passphrase = fingerprint, passphrase
         try:
@@ -152,7 +153,7 @@ def create_repository(site, candidate, manifest, key, *, date=None):
     packages[candidate.name] = package
     inventory = {'schema': 1, 'packages': [packages[name] for name in sorted(packages)]}
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(json.dumps(inventory, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+    index.write_bytes((json.dumps(inventory, sort_keys=True, indent=2) + '\n').encode('utf-8'))
     entries = []
     for name, package in sorted(packages.items()):
         fields, _ = read_deb(pool / name)
@@ -171,7 +172,8 @@ def create_repository(site, candidate, manifest, key, *, date=None):
         content = (site / 'dists/stable' / name).read_bytes()
         release += f' {_digest(content)} {len(content)} {name}\n'
     target = site / 'dists/stable/Release'
-    target.write_text(release, encoding='ascii')
+    # Signed bytes must not depend on the host's default text newline conversion.
+    target.write_bytes(release.encode('ascii'))
     key.sign(target, target.with_name('InRelease'), clear=True)
     key.sign(target, target.with_name('Release.gpg'))
     (site / 'patchharbor.asc').write_bytes(key.public_key())
