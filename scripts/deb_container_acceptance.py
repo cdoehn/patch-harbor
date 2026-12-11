@@ -14,7 +14,11 @@ PROFILES = {'22.04': '3.10', '24.04': '3.12', '26.04': '3.14'}
 
 
 def checked(*args, **kwargs):
-    return subprocess.run(list(args), check=True, capture_output=True, text=True, **kwargs).stdout
+    result = subprocess.run(list(args), check=False, capture_output=True, text=True, **kwargs)
+    if result.returncode:
+        raise RuntimeError(f'Command {args!r} exited {result.returncode}\n'
+                           f'stdout:\n{result.stdout}\nstderr:\n{result.stderr}')
+    return result.stdout
 
 
 def inventory(root):

@@ -3,11 +3,25 @@ from __future__ import annotations
 
 import argparse
 import gzip
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import shlex
 import sys
+
+
+class PackageHelpFormatter(argparse.RawDescriptionHelpFormatter):
+    """Keep generated option labels identical across supported Python versions."""
+
+    def _format_action_invocation(self, action):
+        if not action.option_strings:
+            default = self._get_default_metavar_for_positional(action)
+            return self._metavar_formatter(action, default)(1)[0]
+        if action.nargs == 0:
+            return ', '.join(action.option_strings)
+        arguments = self._format_args(action, self._get_default_metavar_for_optional(action))
+        return ', '.join(option + ' ' + arguments for option in action.option_strings)
 
 
 def command_tree(parser, path=()):
@@ -24,8 +38,14 @@ def command_tree(parser, path=()):
                     arguments.update(str(value) for value in action.choices)
                 for option in action.option_strings:
                     values[option] = [str(value) for value in action.choices]
+    original_formatter = parser.formatter_class
+    try:
+        parser.formatter_class = PackageHelpFormatter
+        help_text = parser.format_help()
+    finally:
+        parser.formatter_class = original_formatter
     result = [{'path': list(path), 'options': sorted(options), 'values': values,
-               'commands': sorted(children), 'arguments': sorted(arguments), 'help': parser.format_help()}]
+               'commands': sorted(children), 'arguments': sorted(arguments), 'help': help_text}]
     for name, child in sorted(children.items()):
         result.extend(command_tree(child, (*path, name)))
     return result
@@ -69,7 +89,12 @@ def manpage(program, commands, topics):
         lines += [f'.SH "{heading}"', '.nf', escape(node['help']), '.fi']
     for topic, body in sorted(topics.items()):
         lines += [f'.SH "MANUAL: {topic.upper()}"', '.nf', escape(body), '.fi']
-    return gzip.compress(('\n'.join(lines) + '\n').encode(), mtime=0)
+    # gzip.compress(mtime=0) used a platform OS header byte on Python 3.11/3.12.
+    # GzipFile emits the portable header on every supported interpreter.
+    output = BytesIO()
+    with gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=0) as compressed:
+        compressed.write(('\n'.join(lines) + '\n').encode())
+    return output.getvalue()
 
 
 def generate(source):

@@ -52,6 +52,14 @@ def release_tag(version, revision=1):
 def _tar(entries):
     buffer = BytesIO()
     with tarfile.open(fileobj=buffer, mode='w', format=tarfile.GNU_FORMAT) as archive:
+        # dpkg creates files only after their explicit directory entries exist.
+        # tar extraction alone creates missing parents and cannot prove this.
+        for name in sorted(_parent_directories(entries), key=lambda path: (path.count('/'), path)):
+            entry = tarfile.TarInfo('./' + name)
+            entry.type, entry.mode, entry.mtime = tarfile.DIRTYPE, 0o755, 0
+            entry.uid = entry.gid = 0
+            entry.uname = entry.gname = 'root'
+            archive.addfile(entry)
         for name, (raw, mode) in sorted(entries.items()):
             entry = tarfile.TarInfo('./' + name)
             entry.size, entry.mode, entry.mtime = len(raw), mode, 0
@@ -78,6 +86,11 @@ def _safe_name(name):
             and all(part not in ('', '.', '..') for part in name.split('/')),
             'unsafe package member: ' + name)
     return path
+
+
+def _parent_directories(names):
+    return {parent.as_posix() for name in names for parent in _safe_name(name).parents
+            if parent != PurePosixPath('.')}
 
 
 def wheel_files(wheel):
@@ -190,14 +203,21 @@ def read_deb(path):
     require(offset == len(raw) and members['debian-binary'] == b'2.0\n', 'unexpected DEB inventory')
     result = []
     for name in ('control.tar.gz', 'data.tar.gz'):
-        entries = {}
+        entries, directories = {}, set()
         with tarfile.open(fileobj=BytesIO(members[name]), mode='r:gz') as archive:
             for item in archive:
                 name = item.name.removeprefix('./')
                 _safe_name(name)
-                require(item.isfile() and item.uid == item.gid == 0 and name not in entries,
+                require(item.uid == item.gid == 0 and name not in entries and name not in directories,
                         'nonregular, nonroot or duplicate DEB entry')
+                require(_parent_directories([name]) <= directories, 'DEB entry is missing preceding parent directories')
+                if item.isdir():
+                    require(item.mode == 0o755 and item.size == 0, 'invalid DEB directory metadata')
+                    directories.add(name)
+                    continue
+                require(item.isfile(), 'nonregular DEB entry')
                 entries[name] = (archive.extractfile(item).read(), item.mode)
+        require(directories == _parent_directories(entries), 'unexpected DEB directory inventory')
         result.append(entries)
     require(set(result[0]) == {'control'}, 'DEB must not install maintainer scripts or triggers')
     fields = {}

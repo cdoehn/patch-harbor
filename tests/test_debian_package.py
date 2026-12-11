@@ -67,6 +67,19 @@ def _assert_complete_debian_package(wheel, tmp_path):
         root = tmp_path / 'unpacked'
         subprocess.run(['dpkg-deb', '--extract', str(path), str(root)], check=True)
         assert (root / 'usr/bin/patchharbor').read_bytes() == files['usr/bin/patchharbor'][0]
+    if shutil.which('dpkg'):
+        # Use a private package database and installation root, never the host's.
+        # Unlike tar extraction, real dpkg refuses missing directory entries.
+        root = tmp_path / 'dpkg-root'
+        admin = root / 'var/lib/dpkg'
+        admin.mkdir(parents=True)
+        (admin / 'status').touch()
+        unpack = subprocess.run(['dpkg', '--force-not-root', '--root=' + str(root),
+                                 '--admindir=' + str(admin), '--log=' + str(tmp_path / 'dpkg.log'),
+                                 '--unpack', str(path)], capture_output=True, text=True)
+        assert unpack.returncode == 0, unpack.stdout + unpack.stderr
+        for name, (expected, _) in files.items():
+            assert (root / name).read_bytes() == expected
     second = deb.build_deb(wheel, tmp_path, 2)
     assert second != path and deb.read_deb(second)[1] == files
     assert path.read_bytes() == raw
