@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 
+from scripts.debian_package import deb_name, release_tag, verify_deb
 from scripts.build_release import _audit_release_artifacts, _wheel_contract, canonical_pyz_from_wheel
 
 
@@ -25,10 +26,10 @@ def distribution_names(version):
             f'patchharbor-{version}.tar.gz')
 
 
-def release_asset_names(version):
+def release_asset_names(version, revision=1):
     require(isinstance(version, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version),
             'release requires an explicit stable package version')
-    return (*distribution_names(version), 'runtime-manifest.json', 'SHA256SUMS')
+    return (*distribution_names(version), deb_name(version, revision), 'runtime-manifest.json', 'SHA256SUMS')
 
 
 def run(command, cwd, env=None):
@@ -128,15 +129,17 @@ def verify_distributions(directory: Path, version: str, workspace: Path) -> dict
     return proofs
 
 
-def write_manifest(directory: Path, version: str, commit: str, proof: dict) -> dict:
+def write_manifest(directory: Path, version: str, commit: str, proof: dict, revision=1) -> dict:
     require(re.fullmatch(r'[0-9a-f]{40}',commit), 'full source commit required')
-    required=release_asset_names(version)
+    required=release_asset_names(version, revision)
     runtime=proof['runtime']
     require(runtime['distribution_version']==version, 'runtime version mismatch')
     raw=(directory/required[0]).read_bytes()
     require(runtime['sha256']==sha256(raw).hexdigest() and runtime['size']==len(raw), 'runtime proof mismatch')
-    document={'marker':'patchharbor-runtime-release','format_version':1,'version':version,
-              'source_commit':commit,'tag':'v'+version,
+    debian=verify_deb(directory/required[3],directory/required[1],version,revision)
+    require(debian['runtime_sha256']==runtime['sha256'], 'DEB/runtime proof mismatch')
+    document={'marker':'patchharbor-runtime-release','format_version':2,'version':version,
+              'source_commit':commit,'tag':release_tag(version,revision),'debian':debian,
               'runtime':dict(filename=required[0], **{k:runtime[k] for k in
                   ('size','sha256','profile','requires_python','content_id')}),
               'integration_capabilities':proof['capabilities'],'capability_host':proof['host']}
@@ -144,21 +147,21 @@ def write_manifest(directory: Path, version: str, commit: str, proof: dict) -> d
         json.dump(document,f,sort_keys=True,indent=2);f.write('\n')
     checksums=''.join(sha256((directory/n).read_bytes()).hexdigest()+'  '+n+'\n' for n in sorted(required[:-1]))
     with (directory/'SHA256SUMS').open('x',encoding='ascii') as f:f.write(checksums)
-    verify_assets(directory,version,commit)
+    verify_assets(directory,version,commit,revision)
     return document
 
 
-def verify_assets(directory: Path, version: str, commit: str) -> dict:
-    required=release_asset_names(version)
+def verify_assets(directory: Path, version: str, commit: str, revision=1) -> dict:
+    required=release_asset_names(version, revision)
     require(re.fullmatch(r'[0-9a-f]{40}',commit), 'full source commit required')
     require({p.name for p in directory.iterdir()}==set(required), 'release asset set incomplete or unexpected')
     require(all((directory/n).is_file() and not (directory/n).is_symlink() for n in required),'nonregular asset')
     document=json.loads((directory/'runtime-manifest.json').read_bytes())
     require(set(document)=={'marker','format_version','version','source_commit','tag','runtime',
-                           'integration_capabilities','capability_host'},'manifest fields differ')
+                           'integration_capabilities','capability_host','debian'},'manifest fields differ')
     require(document['marker']=='patchharbor-runtime-release' and type(document['format_version']) is int
-            and document['format_version']==1 and document['version']==version
-            and document['source_commit']==commit and document['tag']=='v'+version,'release binding mismatch')
+            and document['format_version']==2 and document['version']==version
+            and document['source_commit']==commit and document['tag']==release_tag(version,revision),'release binding mismatch')
     runtime=document['runtime'];raw=(directory/required[0]).read_bytes()
     require(set(runtime)=={'filename','size','sha256','profile','requires_python','content_id'},'runtime fields differ')
     require(runtime['filename']==required[0] and type(runtime['size']) is int and runtime['size']==len(raw)
@@ -182,4 +185,7 @@ def verify_assets(directory: Path, version: str, commit: str) -> dict:
     recipe, canonical = canonical_pyz_from_wheel(directory/required[1])
     require(raw == canonical and recipe.version == version and recipe.content_id == runtime['content_id']
             and recipe.requires_python == runtime['requires_python'], 'canonical wheel/PYZ/manifest mismatch')
+    debian=verify_deb(directory/required[3],directory/required[1],version,revision)
+    require(document['debian']==debian and debian['runtime_sha256']==runtime['sha256'],
+            'DEB/wheel/manifest mismatch')
     return document

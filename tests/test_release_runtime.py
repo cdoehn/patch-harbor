@@ -15,7 +15,7 @@ def candidate(tmp_path,monkeypatch):
     version='2.7.3'
     root=tmp_path/'assets';root.mkdir()
     required=assets.release_asset_names(version)
-    for n in required[:3]:(root/n).write_bytes(('synthetic '+n).encode())
+    for n in required[:4]:(root/n).write_bytes(('synthetic '+n).encode())
     raw=(root/required[0]).read_bytes()
     proof={'runtime':{'distribution_version':version,'size':len(raw),'sha256':sha256(raw).hexdigest(),
         'profile':'patchharbor-core-no-watcher-v1','requires_python':'>=3.10','content_id':'b'*64},
@@ -25,6 +25,11 @@ def candidate(tmp_path,monkeypatch):
     monkeypatch.setattr(assets,'_audit_release_artifacts',lambda *a:None)
     monkeypatch.setattr(assets,'_wheel_contract',lambda *a:SimpleNamespace(version=version))
     monkeypatch.setattr(assets,'canonical_pyz_from_wheel',lambda *a:(SimpleNamespace(version=version,content_id='b'*64,requires_python='>=3.10'),raw))
+    def verify_deb(path, wheel, requested, revision=1):
+        return {'filename':path.name,'version':requested+'-'+str(revision),'revision':revision,
+                'architecture':'amd64','size':path.stat().st_size,'sha256':sha256(path.read_bytes()).hexdigest(),
+                'runtime_sha256':sha256(raw).hexdigest()}
+    monkeypatch.setattr(assets,'verify_deb',verify_deb)
     manifest=assets.write_manifest(root,version,COMMIT,proof)
     work=tmp_path/'work';work.mkdir()
     (work/'prepared.json').write_text(json.dumps({'version':version,'commit':COMMIT,'acceptance_run_id':123,
@@ -36,7 +41,7 @@ def test_future_version_has_exact_complete_asset_contract(candidate):
     c=candidate
     assert assets.verify_assets(c.root,c.version,COMMIT)==c.manifest
     lines=(c.root/'SHA256SUMS').read_text().splitlines()
-    assert len(lines)==4 and not any(line.endswith('  SHA256SUMS') for line in lines)
+    assert len(lines)==5 and not any(line.endswith('  SHA256SUMS') for line in lines)
 
 
 @pytest.mark.parametrize('fault',['missing','unexpected','hash','commit','version','tag','size','capability','host','self_checksum'])
@@ -232,7 +237,7 @@ def test_draft_upload_download_publish_and_redownload(candidate,monkeypatch,bad_
         assert state['release']['draft']
     else:
         result=release.publish(c.version,COMMIT,123,c.root,c.work)
-        assert not result['draft'] and len(downloads)==10
+        assert not result['draft'] and len(downloads)==12
         assert {draft for _,draft in downloads}=={False,True}
         calls.clear()
         (c.work/'published.json').unlink()
@@ -276,6 +281,12 @@ def test_prepare_builds_and_checks_without_ci_or_tag(candidate,monkeypatch,tmp_p
         calls.append('build')
     proof={'runtime':{'sha256':c.manifest['runtime']['sha256']}}
     monkeypatch.setattr(release,'build_release',build)
+    def package(wheel,out,revision):
+        import shutil
+        name=assets.release_asset_names(c.version,revision)[3]
+        shutil.copy2(c.root/name,out/name)
+        calls.append('deb')
+    monkeypatch.setattr(release,'build_deb',package)
     monkeypatch.setattr(release,'verify_distributions',lambda *a: {'pyz':proof})
     def manifest(out,*args):
         (out/'runtime-manifest.json').write_text(json.dumps(c.manifest))
@@ -283,5 +294,5 @@ def test_prepare_builds_and_checks_without_ci_or_tag(candidate,monkeypatch,tmp_p
     monkeypatch.setattr(release,'write_manifest',manifest)
     monkeypatch.setattr(release.subprocess,'run',lambda *a,**kw:SimpleNamespace(stdout='{}'))
     release.prepare(c.version,COMMIT,output,c.work)
-    assert calls==['checkout','build','manifest','checkout']
+    assert calls==['checkout','build','deb','manifest','checkout']
     assert json.loads((c.work/'prepared.json').read_bytes())['commit']==COMMIT

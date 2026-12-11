@@ -14,6 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from scripts import run_handoff_ci as ci
 from scripts.build_release import build_release
+from scripts.debian_package import build_deb, release_tag
 from scripts.release_source import validate_release_checkout
 from scripts.release_artifacts import release_asset_names, require, verify_assets, verify_distributions, write_manifest
 
@@ -56,8 +57,8 @@ def require_accepted_run(commit, run_id):
     return observed
 
 
-def check_tag(version, commit):
-    tag='v'+version
+def check_tag(version, commit, revision=1):
+    tag=release_tag(version,revision)
     ref=github('git/ref/tags/'+tag,missing=True)
     if ref is not None:
         obj=ref['object']
@@ -69,28 +70,29 @@ def check_tag(version, commit):
     return ref
 
 
-def prepare(version, commit, output, workspace):
+def prepare(version, commit, output, workspace, revision=1):
     validate_published_release_checkout(version,commit)
-    check_tag(version,commit)
+    check_tag(version,commit,revision)
     output.mkdir(parents=True,exist_ok=False)
     build_release(output)
+    build_deb(output/release_asset_names(version,revision)[1],output,revision)
     proofs=verify_distributions(output,version,workspace/'distribution')
     pyz_sha=proofs['pyz']['runtime']['sha256']
     # Public-only safe-reference consumer, using the exact candidate and external hash.
     for kind in ('clean','dirty'):
         done=subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'docs/development/examples/verify_release_runtime.py'),
-            '--runtime',str(output/release_asset_names(version)[0]),'--sha256',pyz_sha,
+            '--runtime',str(output/release_asset_names(version,revision)[0]),'--sha256',pyz_sha,
             '--fixture-root',str(workspace/kind),'--case',kind],check=True,capture_output=True,text=True)
         (workspace/(kind+'-proof.json')).write_text(done.stdout)
-    manifest=write_manifest(output,version,commit,proofs['pyz'])
+    manifest=write_manifest(output,version,commit,proofs['pyz'],revision)
     validate_published_release_checkout(version,commit)
     (workspace/'prepared.json').write_text(json.dumps({'version':version,'commit':commit,
         'manifest_sha256':sha256((output/'runtime-manifest.json').read_bytes()).hexdigest(),
         'runtime':manifest['runtime'],'distribution_proofs':proofs},indent=2)+'\n')
 
 
-def compare_downloads(release, directory, version, *, complete):
-    required=set(release_asset_names(version));assets=release['assets']
+def compare_downloads(release, directory, version, *, complete, revision=1):
+    required=set(release_asset_names(version,revision));assets=release['assets']
     require(len({a['name'] for a in assets})==len(assets),'duplicate release assets')
     require({a['name'] for a in assets} <= required,'unexpected release assets')
     if complete:require({a['name'] for a in assets}==required,'release asset set is incomplete')
@@ -102,10 +104,10 @@ def compare_downloads(release, directory, version, *, complete):
     return {a['name'] for a in assets}
 
 
-def publish(version, commit, run_id, directory, workspace):
+def publish(version, commit, run_id, directory, workspace, revision=1):
     validate_published_release_checkout(version,commit)
     observed=require_accepted_run(commit,run_id)
-    manifest=verify_assets(directory,version,commit)
+    manifest=verify_assets(directory,version,commit,revision)
     prepared=json.loads((workspace/'prepared.json').read_bytes())
     require(prepared['version']==version and prepared['commit']==commit
             and prepared['manifest_sha256']==sha256((directory/'runtime-manifest.json').read_bytes()).hexdigest(),
@@ -114,44 +116,45 @@ def publish(version, commit, run_id, directory, workspace):
     require(review['status']=='success','complete CI evidence required')
     verify_ci_builds(review,version,manifest['runtime']['sha256'])
     marker='PatchHarbor verified runtime release: '+commit+' / '+prepared['manifest_sha256']
-    release=github('releases/tags/v'+version,missing=True)
-    check_tag(version,commit)
+    tag=release_tag(version,revision)
+    release=github('releases/tags/'+tag,missing=True)
+    check_tag(version,commit,revision)
     if release is not None:
-        require(release['tag_name']=='v'+version and not release['prerelease'],'release metadata conflict')
+        require(release['tag_name']==tag and not release['prerelease'],'release metadata conflict')
         if release['draft']:
             require(release['body'].startswith(marker+'\n') and release['target_commitish']==commit,
                     'existing draft is not this prepared release')
         else:
-            require(check_tag(version,commit) is not None,'published release lacks exact tag')
-        present=compare_downloads(release,directory,version,complete=not release['draft'])
+            require(check_tag(version,commit,revision) is not None,'published release lacks exact tag')
+        present=compare_downloads(release,directory,version,complete=not release['draft'],revision=revision)
         if not release['draft']:
             save_publication(workspace,release,manifest,observed)
             return release
     else:
         present=set()
-    require(check_tag(version,commit) is not None, 'existing exact-commit release tag is required')
+    require(check_tag(version,commit,revision) is not None, 'existing exact-commit release tag is required')
     if release is None:
-        release=github('releases',method='POST',body={'tag_name':'v'+version,'target_commitish':commit,
-            'name':'PatchHarbor '+version,'draft':True,'prerelease':False,
+        release=github('releases',method='POST',body={'tag_name':tag,'target_commitish':commit,
+            'name':'PatchHarbor '+version+(f' (Debian revision {revision})' if revision>1 else ''),'draft':True,'prerelease':False,
             'body':marker+'\n\nCore-PYZ, wheel and built sdist with exact source and byte provenance.\n\n'
                    'Acceptance: '+observed['html_url']+'\n\nPYZ SHA-256: '+manifest['runtime']['sha256']+
                    '\n\nUse an independently trusted expected hash before importing the PYZ. '
                    'CPython >=3.10; safe-reference contract 1 is Linux x86-64 / CPython 3.10–3.14.\n'})
-    for name in release_asset_names(version):
+    for name in release_asset_names(version,revision):
         if name not in present:
             # gh uses the release upload endpoint; no clobber or replacement.
-            subprocess.run(['gh','release','upload','v'+version,str(directory/name),
+            subprocess.run(['gh','release','upload',tag,str(directory/name),
                             '--repo',ci.REPOSITORY],check=True,timeout=180)
     release=github('releases/'+str(release['id']))
-    compare_downloads(release,directory,version,complete=True)
+    compare_downloads(release,directory,version,complete=True,revision=revision)
     require_accepted_run(commit,run_id)
-    require(check_tag(version,commit) is not None,'release tag disappeared before publication')
+    require(check_tag(version,commit,revision) is not None,'release tag disappeared before publication')
     require(release['draft'] and release['body'].startswith(marker+'\n'),'draft changed before publication')
     release=github('releases/'+str(release['id']),method='PATCH',body={'draft':False})
     require(not release['draft'],'release remained a draft')
     # Re-download every published asset; uploading is not a download proof.
-    compare_downloads(github('releases/'+str(release['id'])),directory,version,complete=True)
-    require(check_tag(version,commit) is not None,'published release lacks exact tag')
+    compare_downloads(github('releases/'+str(release['id'])),directory,version,complete=True,revision=revision)
+    require(check_tag(version,commit,revision) is not None,'published release lacks exact tag')
     save_publication(workspace,release,manifest,observed)
     return release
 
@@ -184,6 +187,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation',choices=('prepare','publish','verify-preparation'))
     parser.add_argument('--version',required=True)
+    parser.add_argument('--debian-revision',type=int,default=1)
     parser.add_argument('--commit',required=True)
     parser.add_argument('--acceptance-run-id',type=int)
     parser.add_argument('--assets',required=True,type=Path)
@@ -197,10 +201,10 @@ def main():
         return
     a.workspace.mkdir(parents=True,exist_ok=True)
     if a.operation=='prepare':
-        prepare(a.version,a.commit,a.assets.absolute(),a.workspace.absolute())
+        prepare(a.version,a.commit,a.assets.absolute(),a.workspace.absolute(),a.debian_revision)
     else:
         require(type(a.acceptance_run_id) is int and a.acceptance_run_id>0,'acceptance Run-ID required')
-        publish(a.version,a.commit,a.acceptance_run_id,a.assets.absolute(),a.workspace.absolute())
+        publish(a.version,a.commit,a.acceptance_run_id,a.assets.absolute(),a.workspace.absolute(),a.debian_revision)
 
 
 if __name__=='__main__':main()
