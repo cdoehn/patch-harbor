@@ -31,13 +31,13 @@ Bloße Dateityperkennung ist kein Validierungs- oder Ausführungsnachweis.
 | TaskBundle | Format 3, acht Pflichtfelder einschließlich `patchharbor_version` |
 | StateBundle | Format 5, Marker `patch-harbor-state-bundle`, Operation `bundle` |
 | ResultBundle | Format 5, verpflichtende `patchharbor_version` |
-| Environment | Format 3, separater Helfer mit Pfad, Größe und SHA-256 |
+| Environment | Format 3, zwei separate Helfer jeweils mit Pfad, Größe und SHA-256 |
 | Runtime-Metadaten | Format 3; `task_formats: [3]`, `state_formats: [5]`, `result_formats: [5]` |
 | Pack / Inspect / Validate JSON | Ausgabeversion 4 |
 | Bundle JSON | Ausgabeversion 2, `state_bundle_path` und `state_bundle_status` |
 | Execute JSON | Ausgabeversion 2 |
 | Replay-Ablage | Schema 5; keine Leser für Schema 1–4 |
-| Core-PYZ | Ein aktuelles Profil mit Python-Untergrenze 3.10 und Pflichthelfer |
+| Core-PYZ | Ein aktuelles Profil mit Python-Untergrenze 3.10 und beiden Pflichthelfern |
 
 Runtime-Metadaten und eingebettete PYZ müssen dieselbe Produktversion wie das
 State oder Result und das verarbeitende Werkzeug tragen. Auch `runtime unavailable` hat
@@ -124,3 +124,37 @@ Development test and CI build reports support only their current format 2,
 including explicit stable proof assignments and artifact roles. Old report
 formats and frozen legacy test-name mappings are not migrated. Historical files
 remain evidence of their original builds, not gates for current commits.
+
+## Chat-Ausgabetool ab Produktversion 2.0.5
+
+Der aktuelle Handoff enthält neben `tools/pyz_bootstrap.py` auch das eigenständig
+laufende `tools/chat_output.py`. `environment.json` bindet beide Dateien mit
+jeweils exaktem Pfad, Bytezahl und vollständigem SHA-256; `chat_output` ist
+verpflichtend. Die aktuelle Runtime-Rezeptur enthält beide Helfer als Ressourcen.
+Im Task liegen die passiven Handoff-Dateien unter dem reservierten
+Handoff-Verzeichnis und sind keine Payload und kein Entrypoint.
+
+Die Chat Instructions verweisen für WARNUNG, STOP und PATCH BEREIT auf das Tool.
+Masken werden nicht als zweite Implementierung kopiert. Die englische CLI
+beschreibt Befehle, Felder, Fehler, Exitcodes und Beispiele; `--help --json`
+liefert maschinenlesbare Hilfe. Strukturierte Ergebnisse und Fehler erscheinen
+mit `--json` ohne ANSI oder zusätzliche stdout-Ausgaben. Gerenderter Chattext
+steht im Feld `rendered`. Das Tool prüft die tatsächliche ZIP und ihren Hash;
+die native Paketvalidierung und tatsächliche Test-/Transfernachweise ersetzt es
+nicht. Geplante Tests sind keine bestandenen Tests. Bestätigte Zustellungen
+benötigen einen expliziten Nachweis; das Tool führt keine Zustellung aus.
+
+## Systempaket und Präsentation
+
+Das volle Ubuntu-DEB installiert CLI, öffentlichen Python-API-Vertrag und
+Watcher ohne Start oder Autostart. Bash-Completion und Manpages werden aus den
+CLI-Parsern erzeugt. Release-Gates binden DEB, Wheel, kanonische PYZ,
+Installationsnachweise und Provenienz an denselben Produktstand. Eine reine
+Debian-Paketrevision ändert die Produktversion und kanonische PYZ nicht und
+überschreibt keine frühere Datei oder Tag. APT veröffentlicht ausschließlich
+signierte Indizes und verifizierte, unveränderliche Paketdateien.
+
+Die tatsächlich ausgewählte Execution-Bundle-Datei wird in menschlicher
+farbiger Ausgabe mit einem eigenen Apricot-Akzent markiert. Nicht ausgewählte
+Kandidaten erhalten diese Markierung nicht; `--plain`, `--no-color`, `NO_COLOR`,
+Umleitung und JSON behalten ihre vorgesehenen Ausgabeverträge.

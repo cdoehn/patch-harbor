@@ -27,7 +27,7 @@ from tests.runtime_installation_support import seed_pipx_shared_environment
 pytestmark = pytest.mark.packaging
 
 MAX_WHEEL_BYTES = 512 * 1024  # Standalone helper packaging measured 475382 B in Execute 113.
-RELEASE_VERSION = "2.0.4"
+RELEASE_VERSION = "2.0.5"
 EXPECTED_RUNTIME_FILES = {
     "patchharbor/execute_completion.py",
     'patchharbor/scan_cache.py',

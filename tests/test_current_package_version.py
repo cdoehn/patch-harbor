@@ -14,7 +14,16 @@ from tests.task_inspection_support import MANIFEST, write_package
 from tools import pyz_bootstrap
 
 
-@pytest.mark.parametrize('version', [None, True, 2, '', '1.9.1', '2.0.0', '2.0.1', '2.0.2', '2.0.3', '2.0.5', '99.0.0'])
+# Rejection cases must remain foreign when the current product version changes.
+# Keep previous releases and a future version; positive cases below use __version__.
+FOREIGN_VERSIONS = tuple(
+    version for version in (
+        '1.9.1', '2.0.0', '2.0.1', '2.0.2', '2.0.3', '2.0.4', '2.0.5', '99.0.0'
+    ) if version != __version__
+)
+
+
+@pytest.mark.parametrize('version', [None, True, 2, '', *FOREIGN_VERSIONS])
 def test_foreign_task_version_never_reaches_repository_resolution(tmp_path, monkeypatch, version):
     from patchharbor import application_execute
     task = tmp_path / 'task.zip'
@@ -39,7 +48,7 @@ def test_foreign_task_version_never_reaches_repository_resolution(tmp_path, monk
     assert task.read_bytes() == original and not (tmp_path / 'SHOULD_NOT_EXIST').exists()
 
 
-@pytest.mark.parametrize('version', [None, True, '', '1.9.1', '2.0.0', '2.0.1', '2.0.2', '2.0.3', '2.0.5', '99.0.0'])
+@pytest.mark.parametrize('version', [None, True, '', *FOREIGN_VERSIONS])
 def test_foreign_version_reference_never_becomes_task_source_or_bootstrap(tmp_path, version):
     files, binding = reference_entries()
     manifest = json.loads(files['manifest.json'])
@@ -68,7 +77,7 @@ def test_foreign_version_reference_never_becomes_task_source_or_bootstrap(tmp_pa
 
 
 @pytest.mark.parametrize('embedded', [False, True])
-@pytest.mark.parametrize('version', [None, '1.9.1', '2.0.0', '2.0.1', '2.0.2', '2.0.3', '2.0.5'])
+@pytest.mark.parametrize('version', [None, *FOREIGN_VERSIONS])
 def test_runtime_version_must_match_reference_even_when_unavailable(tmp_path, embedded, version):
     from tests.result_pyz_support import attach_pyz
     files, _ = reference_entries()

@@ -35,7 +35,7 @@ MAX_INNER_ENTRIES = 1000
 RECIPE_PATH = 'patchharbor/_runtime/pyz-recipe.json'
 MAIN_PATH = 'patchharbor/_runtime/pyz-main.py'
 IDENTITY_PATH = 'patchharbor/_pyz_identity.py'
-PATCHHARBOR_VERSION = '2.0.4'
+PATCHHARBOR_VERSION = '2.0.5'
 PYTHON_MINIMA = {'>=3.10': (3, 10)}
 BOOTSTRAP_PATH = 'patchharbor/_runtime/tools/pyz_bootstrap.py'
 RESOURCES = {BOOTSTRAP_PATH,'patchharbor/_runtime/tools/chat_output.py','patchharbor/_runtime/CHAT_INSTRUCTIONS.md',

@@ -89,8 +89,51 @@ TOPICS = {
           and check the service's executable and arguments before starting it again.
           Never replace an active request's pinned runtime or template.
 
+        UBUNTU DEB (SYSTEM-WIDE CLI, WATCHER AND PYTHON API)
+          Supported acceptance profiles: Ubuntu 22.04/Python 3.10,
+          Ubuntu 24.04/Python 3.12 and Ubuntu 26.04/Python 3.14, AMD64.
+          Download patchharbor_VERSION-1_amd64.deb from the reviewed GitHub release.
+          Check its SHA-256 against SHA256SUMS and, with a current GitHub CLI:
+            gh attestation verify ./patchharbor_VERSION-1_amd64.deb --repo cdoehn/patchharbor
+          Install locally:
+            sudo apt install --no-install-recommends ./patchharbor_VERSION-1_amd64.deb
+          Installation needs the system Python >=3.10 and Git. With dependencies
+          already installed it works offline. It never uses pip or downloads Python
+          packages and never starts or enables a watcher. Both commands are in
+          /usr/bin. The public Python API is available to /usr/bin/python3.
+          Bash completion and manpages come from this same CLI help:
+            man patchharbor
+            man patchharbor-watcher
+
+        SIGNED APT SOURCE
+          Use the published source after its release deployment is complete:
+            curl -fsSLo /tmp/patchharbor.asc https://cdoehn.github.io/patchharbor/patchharbor.asc
+            gpg --show-keys --with-fingerprint /tmp/patchharbor.asc
+          Compare the full primary fingerprint with the reviewed GitHub release.
+          Install only that verified key, scoped to this source with Signed-By:
+            sudo gpg --dearmor --output /usr/share/keyrings/patchharbor.gpg /tmp/patchharbor.asc
+            echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/patchharbor.gpg] https://cdoehn.github.io/patchharbor/ stable main' | sudo tee /etc/apt/sources.list.d/patchharbor.list
+            sudo apt update
+            sudo apt install --no-install-recommends patchharbor
+          Freeze or release automatic package upgrades explicitly:
+            sudo apt-mark hold patchharbor
+            sudo apt-mark unhold patchharbor
+          A Debian revision such as 2.0.5-2 changes packaging without relabeling
+          the product or its canonical Core-PYZ. Old package files remain immutable.
+
+        CHANGING INSTALLATION ROUTES AND UPDATING
+          Run 'type -a patchharbor patchharbor-watcher' to identify every launcher.
+          A pipx/uv user launcher may precede /usr/bin. Remove the deliberately
+          selected obsolete installation with its owning package manager; never
+          delete an unrelated application-owned PYZ. pipx and venv remain supported.
+          Let active Execute finish, stop the watcher deliberately, update, inspect
+          the chosen executable/version and service arguments, then start it again.
+          Package removal preserves your registry, repositories, Exchanges and
+          application-owned runtimes. After a product-version update, create a new
+          State Bundle. No previous-version packages are migrated.
+
         ARTIFACTS
-          Complete releases contain wheel, source archive, Core-PYZ,
+          Complete releases contain full DEB, wheel, source archive, Core-PYZ,
           runtime-manifest.json and SHA256SUMS. The full installation includes the
           optional watcher. Core-PYZ includes only Core and can run without installation:
             python -I -S -B /absolute/patchharbor-VERSION.pyz --help

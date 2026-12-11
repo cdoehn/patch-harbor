@@ -403,6 +403,7 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
+      PATCHHARBOR_APT_SIGNING_FINGERPRINT: ${{ vars.PATCHHARBOR_APT_SIGNING_FINGERPRINT }}
       RELEASE_VERSION: ${{ inputs.release_version }}
       DEBIAN_REVISION: ${{ inputs.debian_revision }}
       ACCEPTANCE_RUN_ID: ${{ inputs.acceptance_run_id }}

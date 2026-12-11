@@ -141,7 +141,9 @@ def publish(version, commit, run_id, directory, workspace, revision=1):
             'name':'PatchHarbor '+version+(f' (Debian revision {revision})' if revision>1 else ''),'draft':True,'prerelease':False,
             'body':marker+'\n\nCore-PYZ, wheel and built sdist with exact source and byte provenance.\n\n'
                    'Acceptance: '+observed['html_url']+'\n\nPYZ SHA-256: '+manifest['runtime']['sha256']+
-                   '\n\nUse an independently trusted expected hash before importing the PYZ. '
+                   '\n\nAPT signing fingerprint: '+os.environ.get('PATCHHARBOR_APT_SIGNING_FINGERPRINT','')+
+                   '\nAPT source: https://cdoehn.github.io/patchharbor/ (available after Pages deployment).\n'
+                   '\nUse an independently trusted expected hash before importing the PYZ. '
                    'CPython >=3.10; safe-reference contract 1 is Linux x86-64 / CPython 3.10–3.14.\n'})
     for name in release_asset_names(version,revision):
         if name not in present:

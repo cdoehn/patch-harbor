@@ -15,9 +15,10 @@ No push, tag, publication or running watcher change is part of preparation.
 5. W3: build an offline DEB from the checked wheel; generated completion/manpages (#7).
 6. R3: installed-package acceptance on Ubuntu 22.04, 24.04 and 26.04 AMD64 (#7).
 7. W4: signed immutable APT inventory and packaging revision support (#7).
-8. R4: bind DEB acceptance, original bytes and attestations to release publication (#7).
-9. W5: commit-bound test status badge with a metadata-only refresh workflow (#6).
-10. C2: release 2.0.5 version, English installation guidance and complete static review.
+8. R4a: six-file release inventory and distinct Debian revision tags (#7).
+9. R4b: bind DEB acceptance, original bytes and attestations to release publication (#7).
+10. W5: commit-bound test status badge with a metadata-only refresh workflow (#6).
+11. C2: release 2.0.5 version, English installation guidance and complete static review.
 
 Each step includes the tests required by its behavior. Core-PYZ, wheel and sdist
 retain their existing gates. The release adds DEB verification; Windows testing

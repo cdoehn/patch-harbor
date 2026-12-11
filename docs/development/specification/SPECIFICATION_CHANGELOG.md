@@ -1,5 +1,13 @@
 # PatchHarbor – Spezifikations-Changelog
 
+## 2.0.5 — vorbereitete Weiterentwicklung
+
+- Ausgabe-Tool statt duplizierter Chat-Masken, zwei hashgebundene Handoff-Helfer.
+- Eigener Farbakzent für die ausgewählte Execution-Datei.
+- Commitgebundener Main-Teststatus und geprüfte DEB/APT-Veröffentlichung.
+- Produktversion 2.0.5; frühere Pakete werden nicht migriert.
+
+
 ## 2026-11-13 – CH-113: kompakte Anleitung und separater Starthelfer
 
 - `tools/pyz_bootstrap.py` ersetzt den eingebetteten Programmblock; eine Quelle

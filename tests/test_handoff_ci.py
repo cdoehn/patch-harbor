@@ -74,10 +74,10 @@ def reports(name, expected):
                    source_sha256='b' * 64, pytest='9.1.1', xdist='3.8.0')
     docker = name.startswith('patchharbor-docker-')
     build = dict(format_version=2, test_report_format=2, commit=COMMIT, commit_source='docker-build-context' if docker else 'checkout',
-                 binding=binding, version='2.0.4', requires_python='>=3.10', pyz_content_id='c' * 64,
+                 binding=binding, version='2.0.5', requires_python='>=3.10', pyz_content_id='c' * 64,
                  dependencies={n: '1.0' for n in ('pip', 'setuptools', 'build', 'wheel', 'pipx', 'pytest', 'pytest-xdist', 'pytest-timeout', 'tomli')},
                  artifacts=[dict(role=role, name=filename, size=123, sha256='d' * 64)
-                            for role, filename in artifact_names('2.0.4').items()])
+                            for role, filename in artifact_names('2.0.5').items()])
     files = {'patchharbor-build.json': json.dumps(build).encode()}
     suites = ('windows',) if engine == 'pwsh' else ('core', 'e2e', 'platform', 'packaging')
     for suite in suites:
