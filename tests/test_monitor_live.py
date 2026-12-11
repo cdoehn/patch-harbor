@@ -27,6 +27,12 @@ def instance(identity):
     return next(iter(api.monitor_live(instance_id=identity)['instances']), None)
 
 
+def join_publication(publication):
+    # This is a deadlock watchdog, not a filesystem performance requirement.
+    publication.thread.join(timeout=30)
+    assert not publication.thread.is_alive(), 'observation writer did not terminate'
+
+
 def delay_process_start(monkeypatch, seconds):
     from patchharbor import execution
     create_process_tree = execution.create_process_tree
@@ -159,7 +165,7 @@ def test_pid_reuse_and_expired_heartbeat_never_become_active(tmp_path, monkeypat
     publication = api.watcher_observation()
     wait_for(lambda: instance(publication.instance_id))
     publication.close()
-    publication.thread.join(timeout=3)
+    join_publication(publication)
     path = publication.paths.state_directory / 'monitor-v1' / ('watcher-' + publication.instance_id + '.json')
     row = json.loads(path.read_bytes())
     row['completed'] = False
@@ -175,27 +181,51 @@ def test_pid_reuse_and_expired_heartbeat_never_become_active(tmp_path, monkeypat
 
 
 def test_slow_writer_does_not_block_producer_and_close_is_eventually_published(tmp_path, monkeypatch):
-    from threading import Event
+    from threading import Event, Thread
     registered(tmp_path, monkeypatch)
-    entered, release = Event(), Event()
+    entered, release, produced = Event(), Event(), Event()
+    failures = []
     original = monitor_live.atomic_replace_bytes
-    def slow(*args, **kwargs):
-        entered.set()
-        release.wait(5)
-        return original(*args, **kwargs)
-    monkeypatch.setattr(monitor_live, 'atomic_replace_bytes', slow)
     publication = api.watcher_observation()
-    assert entered.wait(3)
-    start = time.monotonic()
-    for _ in range(100):
-        publication.append(b'x' * 65536)
-        publication.update(phase='watching')
-    publication.close()
-    assert time.monotonic() - start < .5
-    assert len(publication.tail) == 32768
-    release.set()
-    publication.thread.join(timeout=3)
-    assert not publication.thread.is_alive()
+    def slow(path, *args, **kwargs):
+        if path.name == 'watcher-' + publication.instance_id + '.json':
+            entered.set()
+            # Only the test releases this gate, after the producer has completed.
+            release.wait()
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(monitor_live, 'atomic_replace_bytes', slow)
+
+    def produce():
+        try:
+            try:
+                for _ in range(100):
+                    publication.append(b'x' * 65536)
+                    publication.update(phase='watching')
+            finally:
+                publication.close()
+        except BaseException as error:
+            failures.append(error)
+        finally:
+            produced.set()
+
+    producer = Thread(target=produce, name='monitor-proof-producer', daemon=True)
+    started = False
+    try:
+        assert entered.wait(30), 'observation writer did not reach the controlled gate'
+        producer.start()
+        started = True
+        assert produced.wait(30), 'blocked observation I/O held up the producer or close'
+        assert not failures, failures
+        assert not release.is_set() and publication.thread.is_alive()
+        assert len(publication.tail) == 32768
+    finally:
+        release.set()
+        if started:
+            producer.join(timeout=30)
+        else:
+            publication.close()
+        join_publication(publication)
+    assert not producer.is_alive()
     assert instance(publication.instance_id)['completed']
 
 
@@ -272,7 +302,7 @@ def test_observation_directory_cannot_be_an_exchange(tmp_path, monkeypatch):
     paths = raw_registration_user_paths()
     api.configure_exchange_directory(paths.state_directory, repository=root)
     publication = api.watcher_observation()
-    publication.thread.join(timeout=3)
+    join_publication(publication)
     publication.close()
     assert not (paths.state_directory / 'monitor-v1').exists()
 
@@ -284,7 +314,7 @@ def test_retention_only_removes_old_completed_observations(tmp_path, monkeypatch
     publication = api.watcher_observation()
     wait_for(lambda: instance(publication.instance_id))
     publication.close()
-    publication.thread.join(timeout=3)
+    join_publication(publication)
     directory = publication.paths.state_directory / 'monitor-v1'
     original = directory / ('watcher-' + publication.instance_id + '.json')
     template = json.loads(original.read_bytes())
