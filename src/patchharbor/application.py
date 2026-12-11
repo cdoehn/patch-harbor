@@ -259,7 +259,8 @@ def run_script_path(
         selected = select_candidate(candidates)
         if selected not in candidates:
             raise PatchHarborError("selector returned an unknown candidate", FailureReason.USAGE_ERROR)
-    activity("SELECT", f"Selected manual candidate: {selected.display_name}", "success")
+    activity("SELECT", f"Selected manual candidate: {selected.display_name}", "success",
+             selected_file=selected.display_name)
     return _run_selected_candidate(
         selected,
         cwd=cwd,

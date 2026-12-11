@@ -513,7 +513,8 @@ def discover_exchange_task(
 
     artifact = _select_exchange_candidate(matches)
     activity("SELECT", f"Selected newest eligible patch: {artifact.path.name} "
-             f"from {len(matches)} match(es); mtime_ns={artifact.mtime_ns}", "success")
+             f"from {len(matches)} match(es); mtime_ns={artifact.mtime_ns}", "success",
+             selected_file=artifact.path.name)
     assert artifact.selection is not None
     local, configuration = settings[artifact.selection.repo_id]
     package = materialize_exchange_task(

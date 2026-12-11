@@ -20,6 +20,7 @@ class ActivityEvent:
     message: str
     level: str = "info"
     identifiers: tuple[str, ...] = ()
+    selected_file: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +84,9 @@ def emit(event: ProgressEvent) -> None:
 
 
 def activity(phase: str, message: str, level: str = "info", *,
-             identifiers: tuple[str, ...] = ()) -> None:
+             identifiers: tuple[str, ...] = (), selected_file: str | None = None) -> None:
     """Report a real operation; shortening belongs only to its UI consumer."""
-    emit(ActivityEvent(phase, message, level, identifiers))
+    emit(ActivityEvent(phase, message, level, identifiers, selected_file))
 
 
 @contextmanager

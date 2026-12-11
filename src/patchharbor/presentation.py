@@ -26,6 +26,7 @@ _COLORS = {
     "warning": "\x1b[1;33m", "error": "\x1b[1;31m",
     "heading": "\x1b[1;34m", "message": "\x1b[1;35m",
     "detail": "\x1b[2m",
+    "selected": "\x1b[1;38;2;255;204;136m",
 }
 
 # Per-file successes are still technical details. Severity alone must not turn
@@ -338,7 +339,8 @@ class StreamingConsole:
             self._write("\n")
             self._progress_line_open = False
 
-    def _record(self, phase: str, message: str, level: str, *, ongoing: bool) -> None:
+    def _record(self, phase: str, message: str, level: str, *, ongoing: bool,
+                selected_file: str | None = None) -> None:
         self._end_progress_line()
         prefix = "\n" if self._child_line_open else ""
         self._child_line_open = False
@@ -348,10 +350,13 @@ class StreamingConsole:
         }.get(level, "› ")
         label = _sanitize_line(phase)
         stamp = datetime.now().strftime("%H:%M:%S")
-        rendered = [
-            self._paint(f"[{stamp}] {symbol}{label:<8} {line}", level)
-            for line in _sanitize_lines(message)
-        ]
+        rendered = []
+        selected = _sanitize_line(selected_file) if selected_file is not None else ''
+        for line in _sanitize_lines(message):
+            heading = f"[{stamp}] {symbol}{label:<8} "
+            before, found, after = line.partition(selected) if selected else (line, '', '')
+            rendered.append(self._paint(heading + before, level)
+                            + (self._paint(found, 'selected') + self._paint(after, level) if found else ''))
         self._write(prefix + "\n".join(rendered) + (" " if ongoing else "\n"))
         self._progress_line_open = ongoing
         # Never catch up with a burst of dots after a stalled writer.
@@ -379,7 +384,8 @@ class StreamingConsole:
             return _COLORS.get(level, _COLORS["info"]) + text + _RESET
         return text
 
-    def activity(self, phase: str, message: str, level: str = "info") -> None:
+    def activity(self, phase: str, message: str, level: str = "info", *,
+                 selected_file: str | None = None) -> None:
         with self._lock:
             if self._closed:
                 return
@@ -399,6 +405,7 @@ class StreamingConsole:
                 phase, message, level,
                 ongoing=(not self._verbose and level == "heading"
                          and phase not in {"EXEC", "SCRIPT", "MESSAGE", "REPO"}),
+                selected_file=selected_file,
             )
 
     def write_child(self, text: str) -> None:
@@ -445,7 +452,7 @@ class StreamingConsole:
             message = event.message
             for identifier in event.identifiers:
                 message = message.replace(identifier, shorten_identifier(identifier))
-            self.activity(event.phase, message, event.level)
+            self.activity(event.phase, message, event.level, selected_file=event.selected_file)
         elif isinstance(event, RequestStarted):
             self.begin_request(
                 source_name=event.source_name, bundle_files=event.files,
@@ -475,7 +482,7 @@ class StreamingConsole:
                       warnings: tuple[str, ...] = (),
                       repository_name: str | None = None,
                       repository_context: str | None = None) -> None:
-        self.activity("PACKAGE", source_name, "heading")
+        self.activity("PACKAGE", source_name, "heading", selected_file=source_name)
         self.activity("PACKAGE", f"Validated: {script_total} script(s), "
                       f"{len(bundle_files)} package file(s)", "success")
         for item in bundle_files:
