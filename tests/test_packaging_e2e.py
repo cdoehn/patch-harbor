@@ -466,6 +466,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             "patchharbor/_runtime/CHAT_INSTRUCTIONS.md",
             "patchharbor/_runtime/python-api.md",
             "patchharbor/_runtime/tools/pyz_bootstrap.py",
+            "patchharbor/_runtime/tools/chat_output.py",
         }
         assert not any(name.startswith("scripts/") for name in names)
         assert "patchharbor/input.py" not in names
@@ -540,6 +541,7 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             f"{root}/build_backend.py",
             f"{root}/MANIFEST.in",
             f"{root}/tools/pyz_bootstrap.py",
+            f"{root}/tools/chat_output.py",
             f"{root}/scripts/render_chat_bootstrap.py",
             f"{root}/src/patchharbor/cli.py",
             f"{root}/src/patchharbor/api.py",
@@ -556,11 +558,11 @@ def test_release_distributions_run_after_pipx_installation(tmp_path: Path) -> No
             f"{root}/src/patchharbor_watcher/worker.py",
         ):
             assert required in names
-        # Only the two offline build inputs belong in the source distribution.
+        # Only the three offline build inputs belong in the source distribution.
         # Release/CI/maintenance commands remain excluded, as do all scripts in wheels.
         assert {name for name in names if name.startswith((f"{root}/scripts/", f"{root}/tools/"))} == {
-            f"{root}/tools/pyz_bootstrap.py", f"{root}/scripts/render_chat_bootstrap.py"}
-        for helper in ("tools/pyz_bootstrap.py", "scripts/render_chat_bootstrap.py"):
+            f"{root}/tools/pyz_bootstrap.py", f"{root}/tools/chat_output.py", f"{root}/scripts/render_chat_bootstrap.py"}
+        for helper in ("tools/pyz_bootstrap.py", "tools/chat_output.py", "scripts/render_chat_bootstrap.py"):
             source_file = source_distribution.extractfile(f"{root}/{helper}")
             assert source_file is not None
             assert source_file.read() == (release_source / helper).read_bytes()

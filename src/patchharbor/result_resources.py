@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 from patchharbor.bundle_limits import exceeds_bundle_limit
 from patchharbor import __version__
-from patchharbor.chat_instructions import load_chat_template, load_bootstrap
+from patchharbor.chat_instructions import load_chat_template, load_bootstrap, load_chat_output
 from patchharbor.errors import PatchHarborError, reference_bundle_error
 from patchharbor.json_document import serialize_json_document
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY, ResourcePolicy
@@ -101,11 +101,17 @@ class PinnedReferenceResources:
     template: str | None
     template_error: str | None = None
     bootstrap: bytes | None = None
+    chat_output: bytes | None = None
 
     def require_bootstrap(self) -> bytes:
         if self.bootstrap is None:
             raise reference_bundle_error(self.template_error or "pinned bootstrap is unavailable")
         return self.bootstrap
+
+    def require_chat_output(self) -> bytes:
+        if self.chat_output is None:
+            raise reference_bundle_error(self.template_error or "pinned chat renderer is unavailable")
+        return self.chat_output
 
     def require_template(self) -> str:
         if self.template is None:
@@ -124,17 +130,19 @@ def capture_reference_resources() -> PinnedReferenceResources:
         if provision.artifact is not None or own_pyz_profile_present():
             template = provider.capture_required_template().decode('utf-8')
             bootstrap = provider.capture_required_bootstrap()
+            chat_output = provider.capture_required_chat_output()
         else:
             # A source checkout has no prepared PYZ identity. Its
             # existing anchored mandatory template is still needed for diagnosis.
             template = load_chat_template()
             bootstrap = load_bootstrap()
+            chat_output = load_chat_output()
         if not template or template.startswith('\ufeff'):
             raise runtime_pyz.RuntimeDataError('invalid pinned PYZ template')
     except (PatchHarborError, OSError, UnicodeError, runtime_pyz.RuntimeDataError,
             FileChangedDuringRead, FileReadLimitExceeded, UnsupportedFileTypeError) as exc:
         return PinnedReferenceResources(runtime,None,str(exc))
-    return PinnedReferenceResources(runtime,template,bootstrap=bootstrap)
+    return PinnedReferenceResources(runtime,template,bootstrap=bootstrap,chat_output=chat_output)
 
 
 def runtime_fits(

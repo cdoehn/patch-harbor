@@ -36,7 +36,9 @@ def patch_environment(**overrides: object) -> dict[str, object]:
     # Metadata describes the emitted helper, whose source newlines are LF.
     # Archives or user-created source trees need not honor .gitattributes.
     helper = (PROJECT_ROOT / "tools/pyz_bootstrap.py").read_text(encoding="utf-8").encode("utf-8")
+    renderer = (PROJECT_ROOT / "tools/chat_output.py").read_text(encoding="utf-8").encode("utf-8")
     return {
+        "chat_output": {"path": "tools/chat_output.py", "size": len(renderer), "sha256": sha256(renderer).hexdigest()},
         "marker": ENVIRONMENT_MARKER, "format_version": 3,
         "bootstrap": {"path": "tools/pyz_bootstrap.py", "size": len(helper), "sha256": sha256(helper).hexdigest()},
         "bundle_type": "Task", "bundle_filename": "repo_Task_Bundle_120000_0908_abcdef.zip.txt",
@@ -168,6 +170,7 @@ def test_source_helper_line_endings_match_handoff_without_rewriting_source(
     canonical = b"# Passive helper fixture\nraise RuntimeError('must not execute')\n"
     raw = canonical.replace(b"\n", line_ending)
     helper.write_bytes(raw)
+    (helper.parent / "chat_output.py").write_bytes((PROJECT_ROOT / "tools/chat_output.py").read_text(encoding="utf-8").encode("utf-8"))
     monkeypatch.setattr(instructions_module, "__file__", str(module))
     monkeypatch.setattr(instructions_module, "own_pyz_profile_present", lambda: False)
     document = patch_environment(bundle_type=bundle_type, note="exact\r\nvalue\rpreserved")
@@ -198,7 +201,7 @@ def test_installed_template_line_endings_are_lf(
     template.write_bytes(raw)
     monkeypatch.setattr(instructions_module, "__file__", str(module))
     assert load_chat_template() == "installed canonical contract\n"
-    assert render_chat_handoff(patch_environment(), bootstrap=(PROJECT_ROOT / "tools/pyz_bootstrap.py").read_bytes()).instructions.endswith(b"installed canonical contract\n")
+    assert render_chat_handoff(patch_environment(), bootstrap=(PROJECT_ROOT / "tools/pyz_bootstrap.py").read_bytes(), chat_output=(PROJECT_ROOT / "tools/chat_output.py").read_bytes()).instructions.endswith(b"installed canonical contract\n")
     assert template.read_bytes() == raw
 
 
@@ -382,20 +385,21 @@ def test_invalid_reserved_metadata_is_rejected_before_mutation(tmp_path: Path, f
         resolve_task_bundle(path)
 
 
+@pytest.mark.parametrize("helper_key,helper_name", [("bootstrap", "tools/pyz_bootstrap.py"), ("chat_output", "tools/chat_output.py")])
 @pytest.mark.parametrize("fault", [None, "missing", "hash", "size", "path", "bom", "extra", "entrypoint", "downgrade"])
-def test_version3_helper_is_passive_and_strictly_bound(tmp_path, fault):
+def test_version3_helper_is_passive_and_strictly_bound(tmp_path, fault, helper_key, helper_name):
     from patchharbor.bundle_handoff import BOOTSTRAP_NAME
     helper = b'raise AssertionError("metadata must not execute")\n'
-    handoff = render_chat_handoff(patch_environment(format_version=3), bootstrap=helper)
+    handoff = render_chat_handoff(patch_environment(format_version=3), **{helper_key: helper})
     entries = dict(handoff.entries(task=True))
-    name = TASK_HANDOFF_DIRECTORY + '/' + BOOTSTRAP_NAME
+    name = TASK_HANDOFF_DIRECTORY + '/' + helper_name
     env_name = TASK_HANDOFF_DIRECTORY + '/' + ENVIRONMENT_NAME
     doc = json.loads(entries[env_name])
     selected = None
     if fault == "missing": entries.pop(name)
     elif fault == "hash": entries[name] += b'# changed\n'
-    elif fault == "size": doc['bootstrap']['size'] = True
-    elif fault == "path": doc['bootstrap']['path'] = '../escape.py'
+    elif fault == "size": doc[helper_key]['size'] = True
+    elif fault == "path": doc[helper_key]['path'] = '../escape.py'
     elif fault == "bom": entries[name] = b'\xef\xbb\xbf' + helper
     elif fault == "extra": entries[name + '.extra'] = helper
     elif fault == "entrypoint": selected = name
@@ -407,9 +411,9 @@ def test_version3_helper_is_passive_and_strictly_bound(tmp_path, fault):
         with pytest.raises(PatchHarborError): resolve_task_bundle(path)
     else:
         package = resolve_task_bundle(path)
-        assert package.handoff.bootstrap == helper
+        assert getattr(package.handoff, helper_key) == helper
         assert {p.relative_path for p in package.payloads} == {'actual-payload.txt', 'CHAT_INSTRUCTIONS.md'}
-        assert json.loads(handoff.environment)['bootstrap']['size'] == len(helper)
+        assert json.loads(handoff.environment)[helper_key]['size'] == len(helper)
 
 
 @pytest.mark.parametrize('fault', [None, 'missing', 'changed', 'extra', 'downgrade'])

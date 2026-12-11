@@ -157,7 +157,7 @@ TOPICS = {
 
         LIMITS AND FORCE
           Defaults: 256 MiB per artifact/content, 512 MiB expanded ZIP data,
-          250,011 outer ZIP entries, 250,000 stored repository files, 10,000 pack
+          250,012 outer ZIP entries, 250,000 stored repository files, 10,000 pack
           filesystem nodes, and 128 KiB per handoff resource. Embedded Core-PYZ:
           16 MiB archive, 32 MiB contents, 1,000 entries and a 1 MiB recipe.
           Contents above 10 MiB generate warnings. --force explicitly bypasses byte

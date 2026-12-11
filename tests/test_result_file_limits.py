@@ -44,7 +44,7 @@ def publication_inputs(tmp_path, count):
     recipe, payloads, raw = prepared()
     from patchharbor import runtime_pyz as pyz
     runtime = runtime_payload(PyzArtifact(recipe, raw, sha256(raw).hexdigest(),
-        payloads[pyz.CHAT_PATH], payloads[pyz.DOC_PATH], payloads[pyz.LICENSE_PATH], payloads[pyz.BOOTSTRAP_PATH]))
+        payloads[pyz.CHAT_PATH], payloads[pyz.DOC_PATH], payloads[pyz.LICENSE_PATH], payloads[pyz.BOOTSTRAP_PATH], payloads[pyz.CHAT_OUTPUT_PATH]))
     context = _context_document(report)
     environment = dict(marker='patch-harbor-environment', format_version=3, bundle_type='Result',
         repository_context={k: context[k] for k in
@@ -54,7 +54,7 @@ def publication_inputs(tmp_path, count):
     for key in ('base_commit', 'state_fingerprint', 'fingerprint_algorithm'):
         manifest['actual_' + key] = manifest['expected_' + key] = context[key]
     return path, dict(manifest=manifest,
-        context_document=context, handoff=render_chat_handoff(environment, template='contract\n', bootstrap=payloads[pyz.BOOTSTRAP_PATH]),
+        context_document=context, handoff=render_chat_handoff(environment, template='contract\n', bootstrap=payloads[pyz.BOOTSTRAP_PATH], chat_output=payloads[pyz.CHAT_OUTPUT_PATH]),
         run_report=report, snapshot=snapshot, runtime=runtime, execution_log=b'success\n')
 
 
@@ -70,7 +70,7 @@ def test_real_publication_and_reference_accept_snapshot_capacity(tmp_path, monke
     raw = path.read_bytes()
     assert digest == sha256(raw).hexdigest()
     with ZipFile(BytesIO(raw)) as archive:
-        assert len(archive.infolist()) == count + 11
+        assert len(archive.infolist()) == count + 12
         assert len([n for n in archive.namelist() if n.startswith('base/')]) == count
     assert (b'PK\x06\x06' in raw) == (count > 65535)
     assert parse_archive_evidence(raw, path).kind == 'result_bundle'
@@ -88,7 +88,7 @@ def test_real_publication_and_reference_accept_snapshot_capacity(tmp_path, monke
             read_reference(path)
         failure = caught.value.__cause__
         assert failure.resource == 'zip_entries'
-        assert failure.actual == 250_012 and failure.limit == 250_011
+        assert failure.actual == 250_013 and failure.limit == 250_012
 
 
 def test_over_capacity_is_rejected_before_writer_opens_destination(tmp_path):
@@ -138,8 +138,8 @@ def test_publication_preserves_typed_limit_and_never_waits(tmp_path, monkeypatch
         _publish(destination)
     details = caught.value.diagnostics
     assert details['verification_error_type'] == 'ZipResourceLimitError'
-    # The minimal current Result has nine members, including the separate helper.
-    assert details['resource_limit'] == dict(resource='zip_entries', actual=9, limit=8)
+    # The minimal current reference has ten members, including both separate helpers.
+    assert details['resource_limit'] == dict(resource='zip_entries', actual=10, limit=8)
     assert details['verification_attempts'] == 1 and details['waited_seconds'] == 0
     assert not path.exists() and not destination.temporary_path.exists()
 
@@ -164,7 +164,7 @@ def test_zip64_directory_is_accepted_without_allocating_zip_members():
 def test_malformed_zip64_is_rejected_before_zipfile_allocation(tmp_path, monkeypatch, fault):
     raw, end = zip64_fixture()
     if fault == 'limit':
-        struct.pack_into('<2Q', raw, end + 24, 250_012, 250_012)
+        struct.pack_into('<2Q', raw, end + 24, 250_013, 250_013)
     elif fault == 'locator': struct.pack_into('<Q', raw, end + 64, len(raw))
     elif fault == 'disk': struct.pack_into('<L', raw, end + 16, 1)
     elif fault == 'size': struct.pack_into('<Q', raw, end + 4, 45)

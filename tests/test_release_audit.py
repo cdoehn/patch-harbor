@@ -23,7 +23,7 @@ def test_release_entry_point_and_runtime_dependency_contract_are_exact() -> None
     assert project["dependencies"] == []
     assert configuration["tool"]["setuptools"]["data-files"] == {
         "share/patchharbor": ["docs/development/templates/CHAT_INSTRUCTIONS.md", "docs/development/python-api.md"],
-        "share/patchharbor/tools": ["tools/pyz_bootstrap.py"]
+        "share/patchharbor/tools": ["tools/pyz_bootstrap.py", "tools/chat_output.py"]
     }
     for resources in configuration["tool"]["setuptools"]["data-files"].values():
         for resource in resources:

@@ -29,7 +29,8 @@ def test_own_embedded_bootstrap_runs_in_fresh_process_and_pack_uses_same_referen
     from patchharbor.chat_instructions import render_chat_handoff
     document=json.loads(files['environment.json']);document['format_version']=3
     handoff=render_chat_handoff(document, template=(installed_reference_producer/pyz.CHAT_PATH).read_text(),
-                                bootstrap=(installed_reference_producer/pyz.BOOTSTRAP_PATH).read_bytes())
+                                bootstrap=(installed_reference_producer/pyz.BOOTSTRAP_PATH).read_bytes(),
+                                chat_output=(installed_reference_producer/pyz.CHAT_OUTPUT_PATH).read_bytes())
     files.update(dict(handoff.entries()))
     if corrupt_snapshot:files['base/tracked.txt']+=b'changed after snapshot'
     reference=tmp_path/'actual-reference.zip';write_reference(reference,files)

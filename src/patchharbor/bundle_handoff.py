@@ -19,6 +19,7 @@ TASK_HANDOFF_DIRECTORY = "PATCHHARBOR_META"
 ENVIRONMENT_MARKER = "patch-harbor-environment"
 ENVIRONMENT_FORMAT_VERSION = 3
 BOOTSTRAP_NAME = "tools/pyz_bootstrap.py"
+CHAT_OUTPUT_NAME = "tools/chat_output.py"
 MAX_HANDOFF_ENTRY_BYTES = 128 * 1024
 TASK_FILENAME_SCHEMA = "<Repository>_Task_Bundle_<HHMMSS>_<MMDD>_<ID6>.zip<bundle_suffix>"
 STATE_FILENAME_SCHEMA = "<Repository>_State_Bundle_<HHMMSS>_<MMDD>_<ID6>.zip<bundle_suffix>"
@@ -37,6 +38,7 @@ class BundleHandoff:
     instructions: bytes
     environment: bytes
     bootstrap: bytes
+    chat_output: bytes
 
     def entries(self, *, task: bool = False) -> tuple[tuple[str, bytes], ...]:
         prefix = f"{TASK_HANDOFF_DIRECTORY}/" if task else ""
@@ -44,28 +46,36 @@ class BundleHandoff:
             (prefix + CHAT_INSTRUCTIONS_NAME, self.instructions),
             (prefix + ENVIRONMENT_NAME, self.environment),
         )
-        return entries + ((prefix + BOOTSTRAP_NAME, self.bootstrap),)
+        return entries + ((prefix + BOOTSTRAP_NAME, self.bootstrap), (prefix + CHAT_OUTPUT_NAME, self.chat_output))
 
 
 def handoff_names(document: dict) -> set[str]:
     version = document.get("format_version")
     if type(version) is not int or version != ENVIRONMENT_FORMAT_VERSION:
         raise ValueError("unsupported handoff version")
-    return {CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME, BOOTSTRAP_NAME}
+    return {CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME, BOOTSTRAP_NAME, CHAT_OUTPUT_NAME}
 
 
-def validate_bootstrap(document: dict, raw: bytes | None) -> None:
+def _validate_helper(document: dict, raw: bytes | None, key: str, path: str) -> None:
     """Check passive helper integrity; this does not authenticate its author."""
     handoff_names(document)
-    descriptor = document.get("bootstrap")
+    descriptor = document.get(key)
     if (raw is None or not raw or exceeds_bundle_limit(len(raw), MAX_HANDOFF_ENTRY_BYTES)
             or raw.startswith(b"\xef\xbb\xbf") or type(descriptor) is not dict
             or set(descriptor) != {"path", "size", "sha256"}
-            or descriptor.get("path") != BOOTSTRAP_NAME
+            or descriptor.get("path") != path
             or type(descriptor.get("size")) is not int or descriptor["size"] != len(raw)
             or descriptor.get("sha256") != sha256(raw).hexdigest()):
         raise ValueError("invalid handoff helper descriptor or content")
     raw.decode("utf-8")
+
+
+def validate_bootstrap(document: dict, raw: bytes | None) -> None:
+    _validate_helper(document, raw, 'bootstrap', BOOTSTRAP_NAME)
+
+
+def validate_chat_output(document: dict, raw: bytes | None) -> None:
+    _validate_helper(document, raw, 'chat_output', CHAT_OUTPUT_NAME)
 
 
 def encode_environment(document: dict[str, object]) -> bytes:
@@ -76,7 +86,7 @@ def split_task_handoff(
     payloads: tuple[BundlePayload, ...],
     manifest: TaskManifest,
 ) -> tuple[tuple[BundlePayload, ...], BundleHandoff | None]:
-    """Remove only a complete, validated reserved metadata pair, never execute it."""
+    """Remove only a complete, validated reserved metadata set, never execute it."""
     prefix = TASK_HANDOFF_DIRECTORY + "/"
     metadata = tuple(
         payload for payload in payloads
@@ -104,6 +114,7 @@ def split_task_handoff(
         if set(content) != expected or len(metadata) != len(expected):
             raise ValueError("handoff inventory differs from its version")
         validate_bootstrap(environment, content[prefix + BOOTSTRAP_NAME])
+        validate_chat_output(environment, content[prefix + CHAT_OUTPUT_NAME])
         # Supplementary metadata must agree, but cannot replace the manifest.
         if environment.get("repository_context") != {
             "repo_id": str(manifest.repo_id),
@@ -117,5 +128,5 @@ def split_task_handoff(
     return (
         tuple(payload for payload in payloads if payload not in metadata),
         BundleHandoff(content[prefix + CHAT_INSTRUCTIONS_NAME], content[prefix + ENVIRONMENT_NAME],
-                      content[prefix + BOOTSTRAP_NAME]),
+                      content[prefix + BOOTSTRAP_NAME], content[prefix + CHAT_OUTPUT_NAME]),
     )

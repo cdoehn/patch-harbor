@@ -305,7 +305,7 @@ vor atomarer Ersetzung, interne Dateien privat. Eigentümer/ACLs sind nicht
 abgedeckt; keine Unix-ACL-Emulation auf Windows.
 
 Grenzen: Warning oberhalb 10 MiB pro Inhalt; maximal 256 MiB pro Eingabeartefakt/
-ZIP-Eintrag, 512 MiB unkomprimierte Gesamtdaten, 250.011 äußere ZIP-Einträge.
+ZIP-Eintrag, 512 MiB unkomprimierte Gesamtdaten, 250.012 äußere ZIP-Einträge.
 Referenzbundle maximal 250.000 Base-/Untracked-Dateien plus elf Begleiteinträge;
 innere Runtime-Archive maximal 1.000 Einträge. Sicherheitsprüfungen nicht lockern.
 
@@ -404,6 +404,9 @@ Fehlender screen-Socket/Referenzbundle, `attempted` oder dirty Tree beweisen kei
 Vor manueller Recovery echten Lock-/Prozesszustand prüfen und Änderungen sichern.
 Keine Restore-/Reset-/Locklösch-Aktion aufgrund dieser Symptome allein. Recovery
 setzt keine Repository-Dateien zurück; alle SHA-Werte vollständig verwenden.
+
+Das Begleitwerkzeug `tools/chat_output.py` steht für maschinenlesbare Ausgabe
+und Maskenerzeugung bereit: `python tools/chat_output.py --help --json`.
 
 ## 7. Warnung, STOP und Auslieferung
 

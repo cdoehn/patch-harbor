@@ -9,8 +9,8 @@ from patchharbor.bundle_limits import exceeds_bundle_limit
 
 _MIB = 1024 * 1024
 MAX_RESULT_FILES = 250_000
-# Manifest, context, run/execution logs, handoff triple, diffs and runtime pair.
-RESULT_AUXILIARY_ENTRIES = 11
+# Manifest, context, run/execution logs, handoff quartet, diffs and runtime pair.
+RESULT_AUXILIARY_ENTRIES = 12
 
 
 class ReferenceSnapshotLimitError(ValueError):

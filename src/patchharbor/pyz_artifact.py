@@ -15,7 +15,7 @@ from patchharbor.platform.filesystem import (
 )
 from patchharbor.resource_policy import DEFAULT_RESOURCE_POLICY
 from patchharbor.runtime_pyz import (
-    CHAT_PATH, DOC_PATH, LICENSE_PATH, BOOTSTRAP_PATH, RECIPE_PATH, MAX_RECIPE_BYTES,
+    CHAT_PATH, DOC_PATH, LICENSE_PATH, BOOTSTRAP_PATH, CHAT_OUTPUT_PATH, RECIPE_PATH, MAX_RECIPE_BYTES,
     MAX_PYZ_BYTES, MAX_CONTENT_BYTES, PyzRecipe, RuntimeDataError, RuntimeLimitError,
     build_pyz_bytes, parse_recipe, producer_id, read_pyz, sha256,
 )
@@ -45,6 +45,7 @@ class PyzArtifact:
     api_documentation: bytes
     license: bytes
     bootstrap: bytes
+    chat_output: bytes
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +81,16 @@ class PyzProvider:
         """Pin the helper as data; importing it is never a capture side effect."""
         return self._capture_required_resource(BOOTSTRAP_PATH)
 
+    def capture_required_chat_output(self) -> bytes:
+        """Capture the pinned standalone renderer without executing it."""
+        return self._capture_required_resource(CHAT_OUTPUT_PATH)
+
     def _capture_required_resource(self, name: str) -> bytes:
         provision = self.capture()
         if provision.artifact is not None:
-            raw = (provision.artifact.chat_template if name == CHAT_PATH
-                   else provision.artifact.bootstrap)
+            raw = {CHAT_PATH: provision.artifact.chat_template,
+                   BOOTSTRAP_PATH: provision.artifact.bootstrap,
+                   CHAT_OUTPUT_PATH: provision.artifact.chat_output}[name]
             if raw is None:
                 raise RuntimeDataError('required helper missing from own producer')
             return raw
@@ -158,8 +164,9 @@ class PyzProvider:
             with ZipFile(BytesIO(raw)) as archive:
                 documents = tuple(archive.read(name) for name in (CHAT_PATH, DOC_PATH, LICENSE_PATH))
                 bootstrap = archive.read(BOOTSTRAP_PATH)
+                chat_output = archive.read(CHAT_OUTPUT_PATH)
             return PyzProvision('embedded', None,
-                                PyzArtifact(recipe, raw, sha256(raw), *documents, bootstrap))
+                                PyzArtifact(recipe, raw, sha256(raw), *documents, bootstrap, chat_output))
         except FileNotFoundError:
             return PyzProvision('unavailable', 'resources_missing', None)
         except (RuntimeLimitError, FileReadLimitExceeded):

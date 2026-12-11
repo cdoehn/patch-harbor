@@ -20,7 +20,7 @@ from .runtime_profile import (
     require_recipe as _require, unique_recipe_object as _unique,
     reject_recipe_constant as _constant, SHA256_PATTERN as _HEX,
     VERSION_PATTERN as _VERSION, PATH_SEGMENT_PATTERN as _SEGMENT,
-    RESOURCE_ROOT, CHAT_PATH, DOC_PATH, BOOTSTRAP_PATH,
+    RESOURCE_ROOT, CHAT_PATH, DOC_PATH, BOOTSTRAP_PATH, CHAT_OUTPUT_PATH,
 )
 from .runtime_zip import preflight_zip_directory
 
@@ -36,7 +36,7 @@ MAX_RECIPE_BYTES = 1024 * 1024
 MAX_PYZ_BYTES = 16 * 1024 * 1024
 MAX_CONTENT_BYTES = 32 * 1024 * 1024
 MAX_ENTRIES = 1000
-RESOURCES = frozenset({CHAT_PATH, DOC_PATH, LICENSE_PATH, MAIN_PATH, BOOTSTRAP_PATH})
+RESOURCES = frozenset({CHAT_PATH, DOC_PATH, LICENSE_PATH, MAIN_PATH, BOOTSTRAP_PATH, CHAT_OUTPUT_PATH})
 FIELDS = frozenset({'marker', 'format_version', 'distribution', 'version', 'requires_python',
                    'profile', 'content_id_algorithm', 'content_id', 'source_commit', 'entries'})
 REQUIRED = RESOURCES | {IDENTITY_PATH, '__main__.py', 'patchharbor/__init__.py',

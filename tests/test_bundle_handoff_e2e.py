@@ -48,6 +48,10 @@ def _read_reference(path: Path) -> dict[str, object]:
         from hashlib import sha256
         assert environment['bootstrap'] == {'path': 'tools/pyz_bootstrap.py',
                                            'size': len(helper), 'sha256': sha256(helper).hexdigest()}
+        renderer = archive.read('tools/chat_output.py')
+        assert environment['chat_output'] == {'path': 'tools/chat_output.py',
+                                              'size': len(renderer), 'sha256': sha256(renderer).hexdigest()}
+        assert renderer == (PROJECT_ROOT / 'tools/chat_output.py').read_text(encoding='utf-8').encode('utf-8')
         assert "base/environment.json" not in archive.namelist()
         return environment
 

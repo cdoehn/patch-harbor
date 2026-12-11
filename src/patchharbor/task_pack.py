@@ -41,7 +41,7 @@ def _error(message: str, reason: FailureReason, exc: BaseException) -> PatchHarb
     return PatchHarborError(message + ': ' + str(exc), reason)
 
 
-def capture_pack_template(*, with_bootstrap: bool = False) -> str | tuple[str, bytes]:
+def capture_pack_template(*, with_tools: bool = False) -> str | tuple[str, bytes, bytes]:
     """Pin the executing producer's verified template without foreign fallback."""
     try:
         selected_pyz = own_pyz_profile_present()
@@ -67,16 +67,18 @@ def capture_pack_template(*, with_bootstrap: bool = False) -> str | tuple[str, b
         if not raw or raw.startswith(b'\xef\xbb\xbf'):
             raise ValueError('empty or BOM-prefixed canonical template')
         template = raw.decode('utf-8')
-        if not with_bootstrap:
+        if not with_tools:
             return template
         if provision.artifact is not None:
             helper = provision.artifact.bootstrap
-            if helper is None:
+            chat_output = provision.artifact.chat_output
+            if helper is None or chat_output is None:
                 raise ValueError('own producer has no standalone helper')
         else:
-            from patchharbor.chat_instructions import load_bootstrap
+            from patchharbor.chat_instructions import load_bootstrap, load_chat_output
             helper = load_bootstrap()
-        return template, helper
+            chat_output = load_chat_output()
+        return template, helper, chat_output
     except FileReadLimitExceeded as exc:
         raise _error('cannot capture pack template',FailureReason.SOURCE_ERROR,exc) from exc
     except (OSError,ValueError,FileChangedDuringRead,UnsupportedFileTypeError) as exc:
@@ -100,7 +102,7 @@ def pack_task(content_directory: Path, *, reference_bundle: Path, entrypoint: st
                 raise FileChangedDuringRead('reference changed during capture')
         except (OSError, ValueError, FileChangedDuringRead, UnsupportedFileTypeError) as exc:
             raise _error('cannot capture pack reference', FailureReason.SOURCE_ERROR, exc) from exc
-        template, bootstrap = capture_pack_template(with_bootstrap=True)
+        template, bootstrap, chat_output = capture_pack_template(with_tools=True)
         metadata = prepare_metadata(reference, package_id, created_at,
                                     filename=None if output is None else output.name)
         target = resolve_output_target(
@@ -109,7 +111,7 @@ def pack_task(content_directory: Path, *, reference_bundle: Path, entrypoint: st
         )
         activity('CAPTURE', 'Capture explicitly selected pack contents')
         sources = capture_sources(content_root, entrypoint, modes=modes, resolved_root=content_root)
-        candidate = prepare_candidate(sources, reference, metadata, template, bootstrap=bootstrap)
+        candidate = prepare_candidate(sources, reference, metadata, template, bootstrap=bootstrap, chat_output=chat_output)
         try:
             with open_output_directory(target.parent) as directory:
                 owned = None

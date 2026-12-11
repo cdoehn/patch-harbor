@@ -8,7 +8,7 @@ implementation contract for `bundle_limits` and the public API.
 | Eingabe-ZIP und erzeugtes Task-ZIP | 256 MiB | Keine Software-Größengrenze |
 | Einzelner Inhalt | 256 MiB | Keine Software-Größengrenze |
 | Entpackte Inhalte / Snapshot-Rekonstruktion | 512 MiB | Keine Software-Größengrenze |
-| Äußere ZIP-Einträge | 250.011 | Keine Mengengrenze |
+| Äußere ZIP-Einträge | 250.012 | Keine Mengengrenze |
 | Gespeicherte Repository-Dateien | 250.000 insgesamt | Keine Mengengrenze |
 | Knoten beim Pack-Scan | 10.000, einschließlich Verzeichnissen und Wurzel | Keine Mengengrenze |
 | Begleitdokument je Datei | 128 KiB | Keine Software-Größengrenze |

@@ -217,7 +217,7 @@ def _publication_documents(
 ) -> _ReferenceDocuments:
     """Choose a complete runtime payload before opening the publication ZIP."""
     handoff = create_reference_handoff(report, target, template=resources.require_template(),
-                                    bootstrap=resources.require_bootstrap())
+                                    bootstrap=resources.require_bootstrap(), chat_output=resources.require_chat_output())
     context = _context_document(report, bundle_suffix=target.bundle_suffix)
 
     def assemble(runtime: ReferenceRuntimePayload) -> _ReferenceDocuments:

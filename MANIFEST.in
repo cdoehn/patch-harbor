@@ -1,3 +1,4 @@
 include build_backend.py
 include tools/pyz_bootstrap.py
+include tools/chat_output.py
 include scripts/render_chat_bootstrap.py

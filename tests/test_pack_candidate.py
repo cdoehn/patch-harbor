@@ -76,7 +76,7 @@ def test_candidate_profile_is_ordered_reproducible_and_uses_explicit_modes(tmp_p
     assert first==second
     with ZipFile(BytesIO(first[1])) as archive:
         assert archive.namelist()==sorted(archive.namelist())
-        assert archive.comment==b'' and len(archive.infolist())==6
+        assert archive.comment==b'' and len(archive.infolist())==7
         for info in archive.infolist():
             assert not info.is_dir() and info.compress_type==ZIP_DEFLATED
             assert info.date_time==(1980,1,1,0,0,0)
@@ -134,7 +134,7 @@ def test_reference_rendered_instructions_are_not_the_new_template(tmp_path):
     path,_,_=_reference(tmp_path)
     reference=capture_reference(path)
     # Reference passive instructions were already validated; no later reading.
-    reference=replace(reference,handoff=BundleHandoff(b'OLD_RENDERED_CONTEXT',reference.handoff.environment,reference.handoff.bootstrap))
+    reference=replace(reference,handoff=BundleHandoff(b'OLD_RENDERED_CONTEXT',reference.handoff.environment,reference.handoff.bootstrap,reference.handoff.chat_output))
     _,raw,_=build(tmp_path,reference,inputs(tmp_path))
     with ZipFile(BytesIO(raw)) as archive:
         instruction=archive.read('PATCHHARBOR_META/CHAT_INSTRUCTIONS.md')

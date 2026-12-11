@@ -11,7 +11,7 @@ from zipimport import zipimporter
 
 from patchharbor.bundle_limits import exceeds_bundle_limit
 from patchharbor.bundle_handoff import (
-    BundleHandoff, BOOTSTRAP_NAME, validate_bootstrap,
+    BundleHandoff, BOOTSTRAP_NAME, CHAT_OUTPUT_NAME, validate_bootstrap, validate_chat_output,
     CHAT_INSTRUCTIONS_NAME,
     MAX_HANDOFF_ENTRY_BYTES,
     encode_environment,
@@ -68,22 +68,32 @@ def load_chat_template() -> str:
         raise reference_bundle_error("cannot read installed chat-instructions template") from exc
 
 
-def load_bootstrap() -> bytes:
-    """Read only this producer's helper; never import or execute the file."""
+def _load_helper(name: str, key: str, validator) -> bytes:
+    """Read and validate only this producer's helper bytes, without execution."""
     try:
         if own_pyz_profile_present():
-            raw = PyzProvider().capture_required_bootstrap()
+            provider = PyzProvider()
+            raw = (provider.capture_required_bootstrap() if key == 'bootstrap'
+                   else provider.capture_required_chat_output())
         else:
             module = Path(__file__).resolve()
             if module.parent.parent.name != "src":
-                raise ValueError("unprepared installed bootstrap")
-            raw = read_directory_resource(module.parents[2], BOOTSTRAP_NAME, MAX_HANDOFF_ENTRY_BYTES)
+                raise ValueError("unprepared installed helper")
+            raw = read_directory_resource(module.parents[2], name, MAX_HANDOFF_ENTRY_BYTES)
             raw = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-        validate_bootstrap({"format_version": 3, "bootstrap": {
-            "path": BOOTSTRAP_NAME, "size": len(raw), "sha256": sha256(raw).hexdigest()}}, raw)
+        validator({"format_version": 3, key: {
+            "path": name, "size": len(raw), "sha256": sha256(raw).hexdigest()}}, raw)
         return raw
     except (OSError, ValueError, FileReadLimitExceeded, FileChangedDuringRead, UnsupportedFileTypeError) as exc:
-        raise reference_bundle_error("cannot read own standalone bootstrap") from exc
+        raise reference_bundle_error("cannot read own standalone helper: " + name) from exc
+
+
+def load_bootstrap() -> bytes:
+    return _load_helper(BOOTSTRAP_NAME, 'bootstrap', validate_bootstrap)
+
+
+def load_chat_output() -> bytes:
+    return _load_helper(CHAT_OUTPUT_NAME, 'chat_output', validate_chat_output)
 
 
 def _safe_path(value: object) -> str | None:
@@ -121,7 +131,7 @@ def _commands(document: dict[str, object]) -> str:
 
 
 def render_chat_handoff(
-    document: dict[str, object], *, template: str | None = None, bootstrap: bytes | None = None,
+    document: dict[str, object], *, template: str | None = None, bootstrap: bytes | None = None, chat_output: bytes | None = None,
 ) -> BundleHandoff:
     """Render from exact input data; external patch authors reuse target facts."""
     contract = (
@@ -134,6 +144,10 @@ def render_chat_handoff(
     document["bootstrap"] = {"path": BOOTSTRAP_NAME, "size": len(bootstrap),
                              "sha256": sha256(bootstrap).hexdigest()}
     validate_bootstrap(document, bootstrap)
+    chat_output = load_chat_output() if chat_output is None else chat_output
+    document["chat_output"] = {"path": CHAT_OUTPUT_NAME, "size": len(chat_output),
+                               "sha256": sha256(chat_output).hexdigest()}
+    validate_chat_output(document, chat_output)
     # Only a small orientation is repeated. Full target facts remain in JSON.
     # JSON-quoted scalars escape controls; escaped backticks cannot close Markdown.
     summary = "\n".join(
@@ -156,4 +170,4 @@ def render_chat_handoff(
         raise reference_bundle_error("generated chat handoff exceeds its size limit") from FileReadLimitExceeded(
             "generated handoff exceeds its size limit"
         )
-    return BundleHandoff(generated, environment, bootstrap)
+    return BundleHandoff(generated, environment, bootstrap, chat_output)

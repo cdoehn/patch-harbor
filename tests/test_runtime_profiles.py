@@ -75,7 +75,8 @@ payload = {name:bytes.fromhex(raw) for name,raw in json.loads(
     (build_backend._ROOT / 'input.json').read_bytes()).items()}
 try:
     built = build_backend._prepare_pyz_transport(payload, version='1.4.0', requires_python='>=3.10',
-        chat=b'controlled template\\n', bootstrap=b'# controlled helper\\n', documentation=b'controlled API documentation\\n',
+        chat=b'controlled template\\n', bootstrap=b'# controlled helper\\n',
+        chat_output=b'# controlled chat output\\n', documentation=b'controlled API documentation\\n',
         license=b'controlled license\\n')
 except ModuleNotFoundError:
     assert sys.argv[4] != 'present'
@@ -94,6 +95,7 @@ assert not any(name.startswith('_patchharbor_build_profiles_') for name in sys.m
     assert {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()} == before
     if missing is None:
         built = {name: bytes.fromhex(raw) for name, raw in json.loads(child.stdout).items()}
+        assert built['patchharbor/_runtime/tools/chat_output.py'] == b'# controlled chat output\n'
         record_path = 'patchharbor-1.4.0.dist-info/RECORD'
         rows = list(csv.reader(StringIO(built[record_path].decode())))
         assert rows[-1] == [record_path, '', '']

@@ -14,7 +14,7 @@ from patchharbor.bundle_limits import bundle_read_limit, exceeds_bundle_limit
 from patchharbor import __version__
 from patchharbor.bundle_version import require_bundle_version
 from patchharbor.bundle_handoff import (
-    BOOTSTRAP_NAME, handoff_names, validate_bootstrap,
+    BOOTSTRAP_NAME, CHAT_OUTPUT_NAME, handoff_names, validate_bootstrap, validate_chat_output,
     BundleHandoff, CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME, ENVIRONMENT_MARKER,
     MAX_HANDOFF_ENTRY_BYTES,
 )
@@ -118,7 +118,7 @@ class ReferenceFacts:
 class CapturedReference:
     """Internal request-local facts from one completely validated byte capture.
 
-    The small handoff pair retains its exact immutable bytes, not mutable JSON
+    The small handoff set retains its exact immutable bytes, not mutable JSON
     objects or the full archive. Decode those bytes when rendering new metadata;
     never reopen the reference path for its suffix or target environment. This
     value is not an authenticity token and must come from capture_reference.
@@ -161,6 +161,7 @@ def _handoff(files: dict[str, bytes], context: dict, run: dict) -> set[str]:
     environment = _document(files["environment.json"])
     names = handoff_names(environment)
     validate_bootstrap(environment, files.get(BOOTSTRAP_NAME))
+    validate_chat_output(environment, files.get(CHAT_OUTPUT_NAME))
     for name in names:
         raw = files[name]
         _require(bool(raw) and not exceeds_bundle_limit(len(raw), MAX_HANDOFF_ENTRY_BYTES) and not raw.startswith(b"\xef\xbb\xbf"),
@@ -443,9 +444,9 @@ def capture_reference(path: Path, *, resource_policy: ResourcePolicy = DEFAULT_R
     captured = capture_reference_payloads(path, resource_policy=resource_policy,
                                        expected_identity=expected_identity)
     selected = {entry.relative_path: entry.content for entry in captured.payloads
-                if entry.relative_path in {"context.json", CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME, BOOTSTRAP_NAME}}
+                if entry.relative_path in {"context.json", CHAT_INSTRUCTIONS_NAME, ENVIRONMENT_NAME, BOOTSTRAP_NAME, CHAT_OUTPUT_NAME}}
     suffix = _document(selected["context.json"]).get("bundle_suffix", "")
-    handoff = (BundleHandoff(selected[CHAT_INSTRUCTIONS_NAME], selected[ENVIRONMENT_NAME], selected[BOOTSTRAP_NAME])
+    handoff = (BundleHandoff(selected[CHAT_INSTRUCTIONS_NAME], selected[ENVIRONMENT_NAME], selected[BOOTSTRAP_NAME], selected[CHAT_OUTPUT_NAME])
                if captured.facts.handoff_present else None)
     return CapturedReference(captured.facts, captured.sha256, suffix, handoff)
 

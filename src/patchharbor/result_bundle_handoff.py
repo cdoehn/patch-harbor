@@ -19,7 +19,7 @@ from patchharbor.reference_kind import kind_for_operation
 
 
 def create_reference_handoff(report: RunReport, target: ReferenceBundleTarget, *,
-                          template: str | None = None, bootstrap: bytes | None = None) -> BundleHandoff:
+                          template: str | None = None, bootstrap: bytes | None = None, chat_output: bytes | None = None) -> BundleHandoff:
     """Use the actually resolved repository and the revalidated output target."""
     context = report.context
     if context is None:
@@ -46,4 +46,4 @@ def create_reference_handoff(report: RunReport, target: ReferenceBundleTarget, *
         "filename_timezone": "UTC",
         "runtime": {**capture_runtime_environment(), "patchharbor_version": __version__},
     }
-    return render_chat_handoff(document, template=template, bootstrap=bootstrap)
+    return render_chat_handoff(document, template=template, bootstrap=bootstrap, chat_output=chat_output)

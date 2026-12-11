@@ -26,7 +26,7 @@ from zipimport import zipimporter
 
 MAX_INPUT = 256 * 1024 * 1024
 MAX_TOTAL = 512 * 1024 * 1024
-MAX_ENTRIES = 250_011  # 250,000 snapshot files plus at most eleven auxiliary members.
+MAX_ENTRIES = 250_012  # 250,000 snapshot files plus at most twelve auxiliary members.
 MAX_PYZ = 16 * 1024 * 1024
 MAX_METADATA = 128 * 1024
 MAX_RECIPE = 1024 * 1024
@@ -38,7 +38,7 @@ IDENTITY_PATH = 'patchharbor/_pyz_identity.py'
 PATCHHARBOR_VERSION = '2.0.4'
 PYTHON_MINIMA = {'>=3.10': (3, 10)}
 BOOTSTRAP_PATH = 'patchharbor/_runtime/tools/pyz_bootstrap.py'
-RESOURCES = {BOOTSTRAP_PATH,'patchharbor/_runtime/CHAT_INSTRUCTIONS.md',
+RESOURCES = {BOOTSTRAP_PATH,'patchharbor/_runtime/tools/chat_output.py','patchharbor/_runtime/CHAT_INSTRUCTIONS.md',
              'patchharbor/_runtime/python-api.md', 'patchharbor/_runtime/LICENSE', MAIN_PATH}
 RECIPE_FIELDS = {'marker','format_version','distribution','version','requires_python','profile',
                  'content_id_algorithm','content_id','source_commit','entries'}

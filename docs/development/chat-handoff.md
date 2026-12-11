@@ -50,7 +50,7 @@ Bytes. Fehlende Pflichtressourcen verhindern eine unvollständige Veröffentlich
 Die bestehende PYZ-Rezeptversion lässt den Helfer als benannte Ressource zu;
 alte 2.0-PYZ ohne separate Ressource bleiben als Daten lesbar. Neue Erzeuger und
 Releaseprüfungen verlangen sie. Ein alter Produzent kann keinen Helfer erfinden.
-Die neue äußere ZIP-Grenze von 250.011 erhält 250.000 Snapshotdateien plus elf
+Die neue äußere ZIP-Grenze von 250.012 erhält 250.000 Snapshotdateien plus zwölf
 maximale Begleiteinträge; alle übrigen Budgets und Sicherheitsprüfungen bleiben.
 
 ## Inhalt und Vertrauensgrenze

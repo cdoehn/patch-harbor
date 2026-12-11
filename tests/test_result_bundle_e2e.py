@@ -220,6 +220,7 @@ def test_manual_bundle_materializes_committed_blobs_without_export_rules(
         )
         assert names == expected_base_names | {
             "tools/pyz_bootstrap.py",
+            "tools/chat_output.py",
             "manifest.json",
             "context.json",
             "CHAT_INSTRUCTIONS.md",

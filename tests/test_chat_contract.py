@@ -31,7 +31,7 @@ def test_canonical_contract_can_be_loaded_and_rendered_without_execution(monkeyp
     handoff = render_chat_handoff(document)
     assert handoff.instructions.endswith(template.encode("utf-8"))
     assert 0 < len(handoff.instructions) <= MAX_HANDOFF_ENTRY_BYTES
-    assert {k: v for k, v in json.loads(handoff.environment).items() if k != "bootstrap"} == document
+    assert {k: v for k, v in json.loads(handoff.environment).items() if k not in {"bootstrap", "chat_output"}} == document
 
 
 @pytest.mark.parametrize("kind", ["bundle", "success", "failure", "dry_run"])
