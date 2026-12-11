@@ -1,6 +1,7 @@
 # PatchHarbor
 
 [![Latest GitHub release](https://img.shields.io/github/v/release/cdoehn/patchharbor)](https://github.com/cdoehn/patchharbor/releases/latest)
+[![Tests for the displayed Main commit](https://raw.githubusercontent.com/cdoehn/patchharbor/test-status/tests.svg)](https://github.com/cdoehn/patchharbor/actions/workflows/acceptance-tests.yml?query=branch%3Amain)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](#install-and-discover-the-workflow)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Platforms: Linux and Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)](#install-and-discover-the-workflow)

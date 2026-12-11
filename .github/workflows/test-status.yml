@@ -1,0 +1,33 @@
+name: Main test status badge
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [PatchHarbor acceptance tests]
+    types: [requested, in_progress, completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: patchharbor-main-test-badge
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Refresh only generated metadata for the exact current Main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/update_test_badge.py
