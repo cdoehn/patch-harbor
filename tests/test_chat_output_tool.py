@@ -2,6 +2,9 @@
 from hashlib import sha256
 from io import StringIO
 import json
+from pathlib import Path
+import subprocess
+import sys
 from zipfile import ZipFile
 
 import pytest
@@ -81,6 +84,25 @@ def test_ready_rejects_unproven_or_mismatched_facts(tmp_path, fault):
     if fault == 'boolean': facts['bundle_number'] = True
     code, raw, err = invoke(['ready', '--input', '-', '--json'], facts)
     assert code == 2 and not err and not json.loads(raw)['success']
+
+
+def test_standalone_help_runs_without_installation_or_current_directory_imports(tmp_path):
+    script = tmp_path / 'chat_output.py'
+    script.write_bytes(Path(tool.__file__).read_bytes())
+    (tmp_path / 'patchharbor.py').write_text('raise AssertionError("foreign import")\n')
+    done = subprocess.run([sys.executable, '-I', '-S', '-B', str(script), '--help', '--json'],
+                          cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0 and not done.stderr
+    assert set(json.loads(done.stdout)['result']['commands']) == {'warning', 'stop', 'ready'}
+
+
+def test_chat_contract_references_tool_instead_of_copying_masks():
+    from tests.platform_support import PROJECT_ROOT
+    instructions = (PROJECT_ROOT / 'docs/development/templates/CHAT_INSTRUCTIONS.md').read_text(encoding='utf-8')
+    assert 'tools/chat_output.py' in instructions and '--help --json' in instructions
+    assert '🟩🟩 PATCH BEREIT' not in instructions
+    assert '🟥🟥 PATCHHARBOR STOP' not in instructions
+    assert '🟨🟨 PATCHHARBOR WARNUNG' not in instructions
 
 
 def test_invalid_unicode_has_a_machine_error_instead_of_encoding_failure():

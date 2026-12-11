@@ -71,7 +71,8 @@ Writer aus einer privaten Kopie des jeweiligen Schritt-Cores verwenden.
 ## 2. Referenzbundle und Umgebung vollständig prüfen
 
 Neue Referenzbundles enthalten im ZIP-Root `CHAT_INSTRUCTIONS.md`, `environment.json`
-und `tools/pyz_bootstrap.py`. Ein solches Bundle plus Auftrag genügt. Dateien unter
+und die Werkzeuge `tools/pyz_bootstrap.py` sowie `tools/chat_output.py`.
+Ein solches Bundle plus Auftrag genügt. Dateien unter
 `base/` sind unveränderte Repository-Inhalte; insbesondere `base/tools/` und
 `base/CHAT_INSTRUCTIONS.md` sind nicht die generierten Begleitressourcen.
 
@@ -258,7 +259,7 @@ außerhalb des Repositorys bereit; CWD ist das Zielrepository. Fehler ergeben
 Exit-Code ungleich null. Kein rekursives `patchharbor bundle`.
 
 Neue Tasks führen diese passiven Dateien unter `PATCHHARBOR_META/`:
-`CHAT_INSTRUCTIONS.md`, `environment.json`, `tools/pyz_bootstrap.py`.
+`CHAT_INSTRUCTIONS.md`, `environment.json`, `tools/pyz_bootstrap.py`, `tools/chat_output.py`.
 Der Helfer gehört niemals als Root-`tools/`-Payload ins Zielrepository.
 
 Der erzeugende Core liefert seine zusammenpassenden Vorlage und Helferdatei.
@@ -405,30 +406,26 @@ Vor manueller Recovery echten Lock-/Prozesszustand prüfen und Änderungen siche
 Keine Restore-/Reset-/Locklösch-Aktion aufgrund dieser Symptome allein. Recovery
 setzt keine Repository-Dateien zurück; alle SHA-Werte vollständig verwenden.
 
-Das Begleitwerkzeug `tools/chat_output.py` steht für maschinenlesbare Ausgabe
-und Maskenerzeugung bereit: `python tools/chat_output.py --help --json`.
+## 7. Chat-Ausgabe und Auslieferung
 
-## 7. Warnung, STOP und Auslieferung
+Alle verbindlichen Ausgabemasken erzeugt das mitgelieferte Werkzeug
+`tools/chat_output.py`. Vor Nutzung Herkunft und Bytes anhand des Deskriptors
+`chat_output` in `environment.json` prüfen; er enthält Pfad, Größe und SHA-256.
+Das Werkzeug gehört wie der Starthelfer zu den Begleitdaten, nicht zum Repository-Payload.
 
-Nicht blockierend: `PLAN_SPEC_MINOR_DEVIATION`, `NON_BLOCKING_ASSUMPTION`,
-`REDUCED_TEST_SCOPE`. Block exakt beginnen und bei Auslieferung unmittelbar vor
-dem abschließenden grünen Balken wiederholen:
+Die vollständige englische CLI-Hilfe, Eingabeschemata, Statuscodes, Beispiele
+und Ausgabeformate sind direkt im Werkzeug verfügbar:
 
-```text
-🟨🟨 PATCHHARBOR WARNUNG 🟨🟨
-CODE: <WARNING_CODE>
+```sh
+python -I -S -B /privat/tools/chat_output.py --help --json
+python -I -S -B /privat/tools/chat_output.py ready --input /privat/fakten.json --json
 ```
 
-Blockierend: `PLAN_NOT_FOUND`, `PLAN_AMBIGUOUS`, `PLAN_POSITION_UNKNOWN`,
-`SPEC_AMBIGUOUS`, `PLAN_SPEC_CONFLICT`, `REPOSITORY_STATE_INCOMPLETE`,
-`REQUIREMENT_AMBIGUOUS`, `UNSAFE_OR_IMPOSSIBLE`, `PATCH_CREATION_FAILED`.
-Kurze Erklärung/benötigte Entscheidung nach dem Code; identischen roten Block
-am Antwortende wiederholen. Kein Bundle, keine neue Nummer, kein Link/`PATCH BEREIT`:
-
-```text
-🟥🟥 PATCHHARBOR STOP 🟥🟥
-CODE: <STOP_CODE>
-```
+Für Warnungen `warning`, für blockierende Situationen `stop`, für eine geprüfte
+Auslieferung `ready` verwenden. Die Daten ausschließlich aus tatsächlichen
+Nachweisen zusammenstellen. Das Feld `rendered` aus der JSON-Ausgabe unverändert
+als Ausgabemaske übernehmen. Fehler des Werkzeugs sind keine Bereitschaftsanzeige.
+Es prüft Datei und SHA-256; die native Bundle-Validierung bleibt zusätzlich erforderlich.
 
 Pro neuer kanonischer ZIP eine repositorybezogene dreistellige
 `PATCHHARBOR-BUNDLE-NR` ab 001; nächste bekannte Nummer verwenden. Ohne belastbare
@@ -451,16 +448,6 @@ Unklaren Status prüfen, nicht blind doppelt hochladen/senden. Backupfehler erze
 keine zweite ZIP. Sicherung durch den externen Chat, nie Core/Watcher/Entrypoint;
 keine CI-/Releasefreigabe.
 
-Finale Bereitschaftsanzeige smartphone-tauglich ohne Tabelle: grüner Balken am
-Anfang, geordnete Commitarten/Kennungen/Messages/Planpositionen, Plan und Spec,
-fünf bis zehn kurze Änderungszeilen, vorgesehene Tests je Zwischenstand und offene
-Plan-Commits. `Chat-Link`, `Drive-Backup`, `E-Mail`, vollständige `SHA-256`
-unmittelbar vor dem Abschluss; Status wahrheitsgemäß, Backups Best Effort.
-Nur bei existierender Datei `PATCH BEREIT`; vor Execute keine grünen Testergebnisse.
-Abschluss genau wie unten, Link als allerletzte Zeile, keine zweite Auslieferung:
-
-```text
-🟩🟩 PATCH BEREIT 🟩🟩
-PATCHHARBOR-BUNDLE-NR: <NNN>
-[Patch herunterladen](sandbox:/pfad/zur/kanonischen.zip)
-```
+Die finale Auslieferung ausschließlich mit `ready` erzeugen. Das Werkzeug
+beschreibt sämtliche Pflichtfelder und hält Warnungs-, STOP- und Abschlussmasken
+zentral vor. Keine Masken im Chat nachbauen und keine ungeprüften Erfolge eintragen.

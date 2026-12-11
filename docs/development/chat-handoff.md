@@ -81,3 +81,17 @@ handoff acceptance. They do not test Markdown appearance. See
 [workflow.md](workflow.md) for Dev/Apply separation and [runtime-bootstrap.md](runtime-bootstrap.md)
 for the trust boundary. Older templates and format descriptions live in Git
 history and are not shipped as alternative current instructions.
+
+## Chat output tool
+
+Current handoffs also carry `tools/chat_output.py`. The `chat_output` descriptor
+in `environment.json` binds its relative path, byte length and SHA-256. It is
+pinned before Execute and included in the canonical wheel/PYZ recipe; Task
+metadata keeps it outside repository payloads. Missing or changed tool bytes
+are invalid current handoffs. No older-package migration is provided.
+
+The standalone tool owns warning, STOP and readiness rendering. Its English
+CLI and JSON help describe all inputs, examples, errors and machine output.
+The chat contract contains only invocation guidance for these masks. The
+renderer checks the actual bundle hash and separates planned tests from
+observed results; native package validation remains the caller's responsibility.
