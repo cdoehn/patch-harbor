@@ -1,0 +1,19 @@
+{
+  "packages": [
+    {
+      "debian": {
+        "architecture": "amd64",
+        "filename": "patchharbor_2.0.5-1_amd64.deb",
+        "revision": 1,
+        "runtime_sha256": "550ce77b358dd80d6cf77c731651324e91fa9cd8d831a91294455428af85d5bf",
+        "sha256": "a208f6c14894a7152fe5890f417b65deaad58f949d909dbe48efe939e6303e7e",
+        "size": 408876,
+        "version": "2.0.5-1"
+      },
+      "source_commit": "10c9aa2c40ef4be60d22abfb46257f87967b8259",
+      "tag": "v2.0.5",
+      "version": "2.0.5"
+    }
+  ],
+  "schema": 1
+}

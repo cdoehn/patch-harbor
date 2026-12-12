@@ -1,0 +1,12 @@
+Origin: PatchHarbor
+Label: PatchHarbor
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Description: Verified PatchHarbor releases
+Date: Sat, 12 Dec 2026 09:51:28 GMT
+SHA256:
+ e2db6b591ffe25470bc3457049aeea226fb843368c60845206f7979a0c24dff3 638 main/binary-amd64/Packages
+ 2a43652e630dcf7d6f1fc559eede34b89a91f9e1700e6dcfab7274309e704e61 436 main/binary-amd64/Packages.gz
+ 57d1724938c8d4739954ca58f0e83da7b33082582f7d1bd97d587b335ea64eac 535 patchharbor-packages.json

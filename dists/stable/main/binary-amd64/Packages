@@ -1,0 +1,17 @@
+Package: patchharbor
+Version: 2.0.5-1
+Architecture: amd64
+Section: devel
+Priority: optional
+Maintainer: PatchHarbor maintainers <noreply@github.com>
+Depends: python3 (>= 3.10), git
+Recommends: bash-completion
+Installed-Size: 1498
+Homepage: https://github.com/cdoehn/patchharbor
+Description: Exchange repository state and execute reviewed task bundles
+ Includes the Python API, CLI and optional watcher. Installation never
+ starts or enables the watcher and performs no Python downloads.
+Filename: pool/main/p/patchharbor/patchharbor_2.0.5-1_amd64.deb
+Size: 408876
+SHA256: a208f6c14894a7152fe5890f417b65deaad58f949d909dbe48efe939e6303e7e
+
