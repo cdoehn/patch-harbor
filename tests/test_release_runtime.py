@@ -93,6 +93,9 @@ def test_exact_commit_ci_and_every_lane_required(monkeypatch):
     good={'head_sha':COMMIT,'head_branch':'dev','workflow_id':1,'event':'workflow_dispatch',
           'status':'completed','conclusion':'success','run_attempt':1}
     jobs=[{'name':n,'head_sha':COMMIT,'status':'completed','conclusion':'success'} for n in release.ci.JOBS]
+    jobs += [{'name': name, 'head_sha': COMMIT, 'status': 'completed', 'conclusion': 'skipped'}
+             for name in ('Prepare verified runtime release', 'Publish verified runtime release',
+                          'DEB release gate - Ubuntu ${{ matrix.ubuntu }}')]
     monkeypatch.setattr(release.ci,'pages',lambda *a:deepcopy(jobs))
     monkeypatch.setattr(release,'github',lambda route: {'id':1} if 'workflows/' in route else deepcopy(good))
     assert release.require_accepted_run(COMMIT,123)==good
@@ -100,7 +103,7 @@ def test_exact_commit_ci_and_every_lane_required(monkeypatch):
         old=good[key];good[key]=value
         with pytest.raises(ValueError):release.require_accepted_run(COMMIT,123)
         good[key]=old
-    jobs.pop()
+    jobs.pop(0)
     with pytest.raises(ValueError):release.require_accepted_run(COMMIT,123)
 
 

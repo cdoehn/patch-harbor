@@ -95,6 +95,11 @@ def github(tmp_path, monkeypatch):
                     html_url='https://github.com/cdoehn/patchharbor/actions/runs/100')
     jobs = [dict(id=i+1, name=name, status='completed', conclusion='success', head_sha=COMMIT)
             for i, name in enumerate(sorted(ci.JOBS))]
+    # Include the release jobs returned by a real release_action=none run.
+    jobs += [dict(id=i+14, name=name, status='completed', conclusion='skipped', head_sha=COMMIT)
+             for i, name in enumerate(('Prepare verified runtime release',
+                                       'Publish verified runtime release',
+                                       'DEB release gate - Ubuntu ${{ matrix.ubuntu }}'))]
     artifacts = [dict(id=i+1, name=name, expired=False) for i, name in enumerate(ci.ARTIFACTS)]
     state = SimpleNamespace(run=observed, jobs=jobs, artifacts=artifacts,
         blobs={row['id']: reports(row['name'], ci.ARTIFACTS[row['name']]) for row in artifacts},
@@ -118,7 +123,9 @@ def github(tmp_path, monkeypatch):
 def test_manual_review_covers_thirteen_jobs_and_all_python_artifacts_without_dispatch(github):
     result = ci.run(COMMIT, 100, workspace=github.workspace)
     assert result['status'] == 'success' and result['dispatch_attempts'] == 0
-    assert len(result['jobs']) == len(result['artifacts']) == 13
+    assert len(result['jobs']) == 16 and len(result['artifacts']) == 13
+    assert sum(row['conclusion'] == 'success' for row in result['jobs']) == 13
+    assert sum(row['conclusion'] == 'skipped' for row in result['jobs']) == 3
     assert {r['name'] for r in result['artifacts']} == set(ci.ARTIFACTS)
     assert all(r['build']['commit'] == COMMIT and r['reports'] for r in result['artifacts'])
     before = list(github.calls)
@@ -144,7 +151,7 @@ def test_manual_ci_failures_preserve_receipt_without_retry(github, fault):
                'wrong_event': {'event': 'push'}, 'wrong_attempt': {'run_attempt': 2},
                'failed_run': {'conclusion': 'failure'}}
     github.run.update(changes.get(fault, {}))
-    if fault == 'missing_job': github.jobs.pop()
+    if fault == 'missing_job': github.jobs.pop(0)
     if fault == 'wrong_job_sha': github.jobs[0]['head_sha'] = 'e'*40
     if fault == 'failed_job': github.jobs[0]['conclusion'] = 'failure'
     if fault == 'missing_report': github.artifacts.pop()
@@ -159,6 +166,37 @@ def test_manual_ci_failures_preserve_receipt_without_retry(github, fault):
     if fault in changes and fault != 'failed_run':
         assert saved['binding_mismatches'] and not saved['binding_verified']
         assert not any('/jobs?' in r for r in github.calls)
+
+
+@pytest.mark.parametrize('fault', [
+    'active', 'successful', 'failed', 'wrong_commit', 'duplicate', 'unknown',
+    'expanded_matrix', 'missing_acceptance_job', 'skipped_acceptance_job',
+])
+def test_skipped_deb_job_never_substitutes_for_acceptance_or_hides_other_jobs(github, fault):
+    placeholder = github.jobs[-1]
+    if fault == 'active':
+        placeholder.update(status='in_progress', conclusion=None)
+    elif fault == 'successful':
+        placeholder['conclusion'] = 'success'
+    elif fault == 'failed':
+        placeholder['conclusion'] = 'failure'
+    elif fault == 'wrong_commit':
+        placeholder['head_sha'] = 'b' * 40
+    elif fault == 'duplicate':
+        github.jobs.append(deepcopy(placeholder))
+    elif fault == 'unknown':
+        placeholder['name'] += ' unexpected'
+    elif fault == 'expanded_matrix':
+        placeholder['name'] = 'DEB release gate - Ubuntu 22.04'
+    elif fault == 'missing_acceptance_job':
+        github.jobs.pop(0)
+    else:
+        github.jobs[0]['conclusion'] = 'skipped'
+    with pytest.raises(ValueError):
+        ci.run(COMMIT, 100, workspace=github.workspace)
+    saved = json.loads((github.workspace / 'evidence.json').read_bytes())
+    assert saved['status'] == 'failed' and saved['dispatch_attempts'] == 0
+    assert not any('/artifacts' in route for route in github.calls)
 
 
 @pytest.mark.parametrize('fault', ['wrong_platform', 'wrong_python', 'missing_pyz_test', 'skip_native',

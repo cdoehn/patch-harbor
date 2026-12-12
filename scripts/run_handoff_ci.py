@@ -149,7 +149,13 @@ def artifact_evidence(artifact, expected, *, commit):
                 'bytes': len(raw), 'build': build, 'reports': reports, 'proofs': proofs}
 
 
-RELEASE_JOBS = {'Prepare verified runtime release', 'Publish verified runtime release'}
+RELEASE_JOBS = {
+    'Prepare verified runtime release',
+    'Publish verified runtime release',
+    # GitHub evaluates the job condition before expanding its matrix. Acceptance
+    # runs therefore report one skipped job with this literal, unexpanded name.
+    'DEB release gate - Ubuntu ${{ matrix.ubuntu }}',
+}
 
 
 def validate_jobs(jobs, commit):
